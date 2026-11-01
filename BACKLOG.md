@@ -22,13 +22,39 @@
 - [x] 0.9.0 Impostazioni: scegliere quali aziende mostrare e usare nel calcolo
 - [x] 0.9.1 Provenienza del treno (scheda + linea a puntini sulla mappa)
 - [x] 0.10.0 Percorsi alternativi quando il diretto ha poche corse ("Negli altri orari")
-- [ ] Modalità "real time" (scelta di Davide 27/10/2026, per il futuro): per la meta
-  scelta, tutte le soluzioni reali della giornata con orari di partenza e arrivo
-  e attese ai cambi, calcolate dagli orari delle corse già in rete.json. Si
-  potrebbe partire da un orario futuro scelto dall'utente. Motivo: senza attese
-  Torino→Racconigi sembra meglio via Carmagnola (28 min di treno), ma con gli
-  orari veri vince via Cavallermaggiore (arrivo :56, SFM :12 → 16 min di
-  attesa contro 48 a Carmagnola). La mappa resterebbe senza attese.
+- [x] 0.10.1 Durata di una tratta: arrivo in B meno partenza da A
+- [ ] 0.11.0 Scheda: tempo tipico e orari raggruppati per treno
+- [ ] "Orari del giorno": soluzioni vere tra partenza e meta, con attese ai cambi
+  (richiesta di Davide 31/10/2026, evoluzione della modalità "real time" del 27/10).
+  Idea:
+  - nella scheda della meta, pulsante "Orari del giorno" che apre la lista delle
+    soluzioni della giornata, es. 09:12 → 10:05 · 1 cambio a Carmagnola (attesa
+    8 min); 09:40 → 10:28 · diretto
+  - selettore "Parto dopo le ___"
+  - tocchi una soluzione → la mappa la disegna, con l'attesa segnata sulla
+    stazione di cambio
+  - la mappa generale NON cambia (resta "dove posso arrivare al meglio")
+  Come: calcolo nel browser sugli orari delle corse già in rete.json (profili,
+  arrivi, corse), con un algoritmo a scansione delle corse in ordine di orario
+  (es. Connection Scan Algorithm). Nessun server.
+  Caso di prova noto: Torino PN → Racconigi, dove con gli orari veri vince via
+  Cavallermaggiore (16 min di attesa) su via Carmagnola (48).
+  Da decidere con Davide prima di iniziare:
+  - tempo minimo per cambiare treno (proposta 5 min, forse per stazione)
+  - aggiungere sabato e domenica ai giorni tipo (oggi solo 4 mercoledì)
+  - quante soluzioni mostrare e fino a che ora
+  - limite noto da dire nell'Aiuto: solo regionali Trenitalia + Trenord, niente
+    Frecce/Tper, quindi su tratte lunghe Trenitalia può trovare soluzioni migliori
+- [ ] Casella "Arrivo" (richiesta di Davide 01/11/2026, insieme a "Orari del
+  giorno", per coprire davvero "come arrivo da A a B"):
+  - seconda casella di ricerca "Arrivo" accanto alla partenza: si può scegliere
+    QUALSIASI stazione, anche spenta o nascosta dai filtri
+  - in quel caso il calcolo ignora i cursori (cambi, ore, abitanti) e trova
+    comunque il percorso, fino a un limite tecnico ragionevole (es. 5 cambi);
+    se non esiste, la scheda lo dice chiaramente
+  - toccare una meta sulla mappa continua a funzionare come oggi e riempie da
+    solo la casella "Arrivo"
+  - pulsante per invertire partenza e arrivo
 
 ## In attesa
 - Niente al momento.

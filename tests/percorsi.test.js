@@ -244,3 +244,28 @@ test("rete reale: Torino Porta Nuova → Racconigi, alternativa con cambio a Car
   const cambio = rete.treni[alt.tratte[1].treno].fermate[alt.tratte[1].da].stazione;
   assert.strictEqual(rete.stazioni.find((s) => s.id === cambio).nome, "Carmagnola");
 });
+
+test("durata di una tratta: arrivo meno partenza, senza la sosta in A", () => {
+  const t = {
+    numero: "1", categoria: "REG",
+    fermate: [{ stazione: "A", minuti_dalla_partenza: 0 }, { stazione: "B", minuti_dalla_partenza: 28 }, { stazione: "C", minuti_dalla_partenza: 44 }],
+    profili: [[0, 29, 45], [0, 30, 46]],
+    arrivi: [[0, 28, 45], [0, 29, 44]],
+  };
+  assert.strictEqual(P.durataCorsa(t, 0, 1, 2), 16);       // 45 − 29
+  assert.strictEqual(P.durataCorsa(t, 1, 1, 2), 14);       // 44 − 30
+  assert.strictEqual(P.durataMinima(t, 1, 2), 14);
+  assert.strictEqual(P.durataMinima(treno("v", ["A", 0], ["B", 10]), 0, 1), 10); // dati senza arrivi
+});
+
+test("rete reale: RV 3107 Racconigi → Fossano 16 min, RV 3109 15 min", () => {
+  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+  const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
+  const durata = (numero) => {
+    const t = rete.treni.find((x) => x.numero === numero && x.fermate.some((f) => f.stazione === id("Racconigi")));
+    const ids = t.fermate.map((f) => f.stazione);
+    return P.durataMinima(t, ids.indexOf(id("Racconigi")), ids.indexOf(id("Fossano")));
+  };
+  assert.strictEqual(durata("3107"), 16);
+  assert.strictEqual(durata("3109"), 15);
+});

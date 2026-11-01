@@ -46,21 +46,24 @@ def tieni_piu_veloci(corse):
 
 
 def orari_gruppo(gruppo):
-    """Orari di tutte le corse con la stessa sequenza, in forma compatta: (profili, corse).
+    """Orari di tutte le corse con la stessa sequenza, in forma compatta: (profili, arrivi, corse).
 
     profili = liste distinte di "minuti dopo la partenza" in cui si riparte da ogni fermata;
+    arrivi = per ogni profilo, i minuti dopo la partenza in cui si arriva a ogni fermata
+    (durata A->B di una corsa = arrivi[B] - profili[A], senza la sosta in A);
     corse = [inizio (minuti dalla mezzanotte), indice del profilo, giorni (bit per giorno tipo)],
     ordinate per inizio. La stessa corsa in giorni diversi diventa una riga sola (bit uniti).
     """
-    profili, indice_profilo, giorni_di = [], {}, {}
+    profili, arrivi, indice_profilo, giorni_di = [], [], {}, {}
     for c in gruppo:
-        chiave = tuple(c.partenze)
+        chiave = (tuple(c.partenze), tuple(m for _, m in c.fermate))
         if chiave not in indice_profilo:
             indice_profilo[chiave] = len(profili)
-            profili.append(list(chiave))
+            profili.append(list(chiave[0]))
+            arrivi.append(list(chiave[1]))
         riga = (c.inizio, indice_profilo[chiave])
         giorni_di[riga] = giorni_di.get(riga, 0) | c.giorni
-    return profili, [[inizio, p, g] for (inizio, p), g in sorted(giorni_di.items())]
+    return profili, arrivi, [[inizio, p, g] for (inizio, p), g in sorted(giorni_di.items())]
 
 
 # Linee che seguono i binari (0.8.0): tra due fermate consecutive si passa per i punti del
@@ -179,12 +182,13 @@ def costruisci_rete(corse, stazioni, regione_di, perimetro, data_aggiornamento, 
 
 def _treno(gruppo):
     c = piu_veloce(gruppo)
-    profili, corse = orari_gruppo(gruppo)
+    profili, arrivi, corse = orari_gruppo(gruppo)
     treno = {
         "numero": c.numero,
         "categoria": c.categoria,
         "fermate": [{"stazione": s, "minuti_dalla_partenza": m} for s, m in c.fermate],
         "profili": profili,
+        "arrivi": arrivi,
         "corse": corse,
     }
     if c.operatore:

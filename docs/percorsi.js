@@ -6,6 +6,21 @@
 
 // ammesso(treno) permette di escludere dei treni (es. le aziende spente nelle impostazioni):
 // gli esclusi non entrano nell'indice, ma gli indici t restano quelli di rete.treni.
+// Durata di una corsa dalla fermata i alla j: arrivo in j - PARTENZA da i, senza la sosta in i
+// (es. RV 3107 Racconigi 19:23 -> Fossano 19:39 = 16 min). profilo = indice in treno.profili.
+function durataCorsa(treno, profilo, i, j) {
+  return treno.arrivi[profilo][j] - treno.profili[profilo][i];
+}
+
+// La durata più breve tra tutte le corse di un treno (stessa sequenza di fermate) da i a j.
+// File dati senza gli arrivi (prima della 0.10.1): differenza tra gli arrivi del più veloce.
+function durataMinima(treno, i, j) {
+  if (!treno.arrivi) return treno.fermate[j].minuti_dalla_partenza - treno.fermate[i].minuti_dalla_partenza;
+  let minima = Infinity;
+  for (let p = 0; p < treno.arrivi.length; p++) minima = Math.min(minima, durataCorsa(treno, p, i, j));
+  return minima;
+}
+
 function creaIndice(rete, ammesso = () => true) {
   const passaggi = new Map(); // id stazione -> [{ t: indice treno, i: indice fermata }]
   rete.treni.forEach((treno, t) => {
@@ -46,7 +61,7 @@ function calcolaMete(indice, origine, maxCambi, maxMinuti, cambiVietati = null) 
         if (ultima && ultima.treno === t) continue; // restare sullo stesso treno non è un cambio
         const fermate = rete.treni[t].fermate;
         for (let j = i + 1; j < fermate.length; j++) {
-          const minuti = base.minuti + fermate[j].minuti_dalla_partenza - fermate[i].minuti_dalla_partenza;
+          const minuti = base.minuti + durataMinima(rete.treni[t], i, j);
           if (minuti > maxMinuti) break;
           const arrivo = fermate[j].stazione;
           const attuale = nuovi.get(arrivo) || migliori.get(arrivo);
@@ -96,8 +111,7 @@ function stazioniCambio(rete, etichetta) {
 }
 
 function minutiTratta(rete, tratta) {
-  const f = rete.treni[tratta.treno].fermate;
-  return f[tratta.a].minuti_dalla_partenza - f[tratta.da].minuti_dalla_partenza;
+  return durataMinima(rete.treni[tratta.treno], tratta.da, tratta.a);
 }
 
 // Una tratta con meno di queste corse dirette al giorno è "rara": la scheda avvisa.
@@ -195,7 +209,7 @@ function formattaDurata(minuti) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    SOGLIA_CAMBIO_MINUTI, SOGLIA_TRATTA_RARA, creaIndice, calcolaMete, restoTratta, provenienzaTratta, fermateTratta, stazioniCambio,
+    SOGLIA_CAMBIO_MINUTI, SOGLIA_TRATTA_RARA, durataCorsa, durataMinima, creaIndice, calcolaMete, restoTratta, provenienzaTratta, fermateTratta, stazioniCambio,
     minutiTratta, direttiTratta, percorsoAlternativo, percorsiAlternativi, formattaOrario, fascia, formattaDurata,
   };
 }

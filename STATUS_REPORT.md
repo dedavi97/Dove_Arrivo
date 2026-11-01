@@ -1,12 +1,12 @@
 # Stato del progetto
 
-**Versione:** 0.10.0 — 27/10/2026
-**Ultima tappa:** linee che seguono i binari
-**Prossimo passo:** da scegliere con Davide nel backlog (pulsante prezzo, filtro fascia oraria)
+**Versione:** 0.10.1 — 01/11/2026
+**Ultima tappa:** durata di una tratta senza la sosta in partenza
+**Prossimo passo:** 0.11.0 scheda con tempo tipico e orari per treno
 
 ## Cosa funziona
-- **Sito** (https://dedavi97.github.io/Dove_Arrivo/): tutta Italia, 2103
-  stazioni e 2425 treni regionali (Trenitalia 2082, Trenord 343). Scegli la
+- **Sito** (https://dedavi97.github.io/Dove_Arrivo/): tutta Italia, 2102
+  stazioni e 2405 treni regionali (Trenitalia 2062, Trenord 343). Scegli la
   partenza toccando una stazione o cercandola per nome; cursori per cambi
   (0–3), ore (30 min – 12 h) e abitanti minimi del comune. Mete colorate per
   tempo, legenda sempre visibile.
@@ -18,7 +18,7 @@
 - `Aggiorna_Dati.bat` aggiorna i dati da entrambe le aziende in ~12 secondi;
   il riepilogo è diviso per fonte e segnala orari scaduti o in scadenza.
 - Le linee seguono i binari (tracciato Trenitalia); quelle Trenord sono dritte.
-- File dati: 2,5 MB (circa 305 KB scaricati, compressi).
+- File dati: 2,7 MB (circa 350 KB scaricati, compressi).
 
 ## Regole del calcolo
 - Un percorso con un cambio in più viene proposto solo se fa risparmiare

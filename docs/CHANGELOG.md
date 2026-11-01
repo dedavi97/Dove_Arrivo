@@ -3,6 +3,12 @@
 Le versioni sono in ordine dalla più recente. I soli aggiornamenti dei dati
 (`data: aggiornamento rete GG/MM/AAAA`) non compaiono qui.
 
+## 0.10.1 — 01/11/2026
+- Tempi più precisi: la durata di una tratta ora va dalla partenza dal
+  treno all'arrivo, senza contare la sosta nella stazione in cui si sale.
+  Esempio: RV 3107 Racconigi 19:23 → Fossano 19:39 = 16 minuti (prima 18).
+  In media i tempi calano di circa un minuto.
+
 ## 0.10.0 — 27/10/2026
 - Percorsi alternativi: se una tratta del percorso ha pochi diretti al giorno
   (meno di 6), la scheda mostra anche "Negli altri orari": fino a 3 percorsi

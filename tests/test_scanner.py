@@ -401,8 +401,9 @@ def test_orari_gruppo_profili_distinti_e_giorni_uniti():
         return Corsa("1", "REG", [("A", 0), ("B", partenze[-1])], giorni=giorni, inizio=inizio, partenze=partenze)
 
     gruppo = [corsa(600, [0, 30], 0b01), corsa(600, [0, 30], 0b10), corsa(540, [0, 35], 0b11), corsa(660, [0, 30], 0b01)]
-    profili, righe = costruisci.orari_gruppo(gruppo)
+    profili, arrivi, righe = costruisci.orari_gruppo(gruppo)
     assert profili == [[0, 30], [0, 35]]
+    assert arrivi == [[0, 30], [0, 35]]
     assert righe == [[540, 1, 0b11], [600, 0, 0b11], [660, 0, 0b01]]
 
 
@@ -453,3 +454,13 @@ def test_scrivi_e_leggi_con_tracciati(tmp_path):
     rete.scrivi_rete(percorso, dati)
     assert rete.leggi_rete(percorso) == dati
     assert not rete.contenuto_uguale(_rete(), dati)
+
+
+def test_orari_gruppo_arrivi_e_partenze_separati():
+    # stessa partenza da ogni fermata, ma arrivo diverso a B: due profili
+    a = Corsa("1", "REG", [("A", 0), ("B", 28), ("C", 44)], giorni=1, inizio=600, partenze=[0, 29, 44])
+    b = Corsa("2", "REG", [("A", 0), ("B", 27), ("C", 44)], giorni=1, inizio=660, partenze=[0, 29, 44])
+    profili, arrivi, righe = costruisci.orari_gruppo([a, b])
+    assert profili == [[0, 29, 44], [0, 29, 44]]
+    assert arrivi == [[0, 28, 44], [0, 27, 44]]
+    assert righe == [[600, 0, 1], [660, 1, 1]]

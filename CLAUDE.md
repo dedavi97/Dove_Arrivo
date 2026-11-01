@@ -38,7 +38,8 @@ della meta scelta, pulsante "Verifica prezzo" verso Trenitalia. Niente prezzi.
   senza cambiare `formato_versione` (chi non li conosce li ignora).
 - `treni`: numero, categoria, fermate in ordine `[{stazione, minuti_dalla_partenza}]`.
   Dalla 0.6.0 anche `profili` e `corse` (orari di tutte le corse con quella
-  sequenza di fermate, vedi "Frequenze"). Sempre `formato_versione` 1.
+  sequenza di fermate, vedi "Frequenze"), dalla 0.10.1 `arrivi`. Sempre
+  `formato_versione` 1.
 - Un solo punto del codice legge/scrive il file (uno in Python, uno in JS).
   Formato sconosciuto o versione diversa → messaggio chiaro, nessuna conversione.
 
@@ -108,6 +109,13 @@ avanti lungo le fermate. Per ogni meta il percorso più breve in minuti.
   nell'URL**. Il pulsante "Verifica prezzo" aprirà la ricerca e mostrerà
   partenza/arrivo da copiare.
 
+## Decisioni del 01/11/2026 (Davide)
+- La MAPPA resta colorata col tempo del più veloce: dice "dove posso arrivare
+  al meglio".
+- La SCHEDA mostra il tempo tipico e gli orari raggruppati per treno.
+- La risposta precisa con attese ai cambi arriverà con "Orari del giorno"
+  (ex modalità "real time", vedi BACKLOG). Insieme: casella "Arrivo".
+
 ## Decisioni del 27/10/2026 (Davide, handoff unico)
 - Prezzi: in futuro SOLO il prezzo totale del biglietto unico per il viaggio
   intero. Niente confronto con la somma delle tratte.
@@ -141,8 +149,8 @@ avanti lungo le fermate. Per ogni meta il percorso più breve in minuti.
   Si uniscono le corse di tutti e 4 i giorni. Motivo: con un solo giorno
   (04/11/2026) mancavano Torino–Asti e Cuneo–Limone, interrotte per lavori
   quel giorno (solo BUS). Con 4 giorni: 1611 corse → 237 treni, 328 stazioni.
-- Minuti: partenza alla prima fermata, poi l'arrivo in ogni fermata
-  (A→B = arrivo B − arrivo A, include la sosta in A). Corse con orari che
+- Minuti (`fermate`): partenza alla prima fermata, poi l'arrivo in ogni fermata.
+  Dalla 0.10.1 la durata A→B NON si calcola più da qui (vedi "Durata di una tratta"). Corse con orari che
   tornano indietro: scartate e segnalate.
 - Riduzione: tra corse con identica sequenza di fermate si tiene la più
   veloce (a parità il numero più basso).
@@ -224,6 +232,23 @@ avanti lungo le fermate. Per ogni meta il percorso più breve in minuti.
   (cambi possibili) con anello viola se servono.
 - Stazioni visibili per soglia (27/10/2026): 5k → 1244, 20k → 648,
   100k → 239, 500k → 108.
+
+## Durata di una tratta (dalla 0.10.1)
+- A→B = arrivo in B − PARTENZA da A (prima arrivo − arrivo, che contava la sosta
+  in A). Vale per calcolo, colori, scheda.
+- rete.json: `treni[].arrivi` parallelo a `profili` (per ogni profilo i minuti di
+  arrivo a ogni fermata); i profili ora distinguono partenze E arrivi.
+- percorsi.js: `durataCorsa(treno, p, i, j)`, `durataMinima(treno, i, j)` = la più
+  breve tra i profili del treno (non solo la corsa più veloce da capo a capo);
+  senza `arrivi` ripiega su `fermate`.
+- Controllo 01/11/2026: RV 3107 Racconigi 19:23 → Fossano 19:39 = 16; RV 3109
+  20:24 → 20:39 = 15. Torino PN→Asti 35 e →Racconigi 27 invariati (il treno parte
+  da lì), Racconigi→Fossano 16→15, Roma→Napoli 146→145. Media sulle mete con 1
+  cambio e 4 h: Torino −0,7, Milano −1,2, Roma −1,0 min.
+- Peso: rete.json 2,48 → 2,68 MB (gzip 304 → 353 KB).
+- Giorni tipo al 01/11/2026: 11/11, 02/12, 13/01, 03/02. Spostandoli sono
+  sparite Riminifiera e il collegamento Roma Tuscolana → Capannelle (2405 treni,
+  2102 stazioni): non sono errori, dipendono dai giorni scelti.
 
 ## Frequenze dei diretti (dalla 0.6.0)
 - Lo scanner tiene, per ogni corsa: `giorni` (bit k = circola nel k-esimo
