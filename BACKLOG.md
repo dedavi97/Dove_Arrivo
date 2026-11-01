@@ -23,7 +23,7 @@
 - [x] 0.9.1 Provenienza del treno (scheda + linea a puntini sulla mappa)
 - [x] 0.10.0 Percorsi alternativi quando il diretto ha poche corse ("Negli altri orari")
 - [x] 0.10.1 Durata di una tratta: arrivo in B meno partenza da A
-- [ ] 0.11.0 Scheda: tempo tipico e orari raggruppati per treno
+- [x] 0.11.0 Scheda: tempo tipico e orari raggruppati per treno
 - [ ] "Orari del giorno": soluzioni vere tra partenza e meta, con attese ai cambi
   (richiesta di Davide 31/10/2026, evoluzione della modalità "real time" del 27/10).
   Idea:

@@ -238,17 +238,47 @@ avanti lungo le fermate. Per ogni meta il percorso più breve in minuti.
   in A). Vale per calcolo, colori, scheda.
 - rete.json: `treni[].arrivi` parallelo a `profili` (per ogni profilo i minuti di
   arrivo a ogni fermata); i profili ora distinguono partenze E arrivi.
-- percorsi.js: `durataCorsa(treno, p, i, j)`, `durataMinima(treno, i, j)` = la più
-  breve tra i profili del treno (non solo la corsa più veloce da capo a capo);
-  senza `arrivi` ripiega su `fermate`.
+- percorsi.js: `durataCorsa(treno, p, i, j)`; `durataVeloce(treno, i, j)` per il
+  calcolo = la corsa più veloce del treno da capo a capo (`treni[].profilo_veloce`).
+  **NON usare il minimo tra tutti i profili** (provato nella 0.10.1 non pubblicata):
+  RV 2011 Rho→Milano fa 10 min solo alle 06:50, e unita a un altro treno rendeva
+  Torino→Milano "con cambio a Rho" (353 percorsi su 6787 con lo stesso treno in due
+  tratte). Senza `arrivi` ripiega su `fermate`.
 - Controllo 01/11/2026: RV 3107 Racconigi 19:23 → Fossano 19:39 = 16; RV 3109
   20:24 → 20:39 = 15. Torino PN→Asti 35 e →Racconigi 27 invariati (il treno parte
-  da lì), Racconigi→Fossano 16→15, Roma→Napoli 146→145. Media sulle mete con 1
-  cambio e 4 h: Torino −0,7, Milano −1,2, Roma −1,0 min.
-- Peso: rete.json 2,48 → 2,68 MB (gzip 304 → 353 KB).
+  da lì), Racconigi→Fossano 16→15, Asti→Alessandria 20→19, Novara→Milano C. 43→41,
+  Roma→Napoli 146→145. Media sulle mete con 1 cambio e 4 h: Torino −0,5,
+  Milano −0,8, Roma −0,7 min.
+- Peso: rete.json 2,48 → 2,73 MB (gzip 304 → 355 KB).
 - Giorni tipo al 01/11/2026: 11/11, 02/12, 13/01, 03/02. Spostandoli sono
   sparite Riminifiera e il collegamento Roma Tuscolana → Capannelle (2405 treni,
   2102 stazioni): non sono errori, dipendono dai giorni scelti.
+
+## Scheda: tempo tipico e orari per treno (dalla 0.11.0)
+- percorsi.js: `corseDirette(indice, A, B)` = { giorno, corse: [{partenza, durata, t,
+  i, j}] } del mercoledì con più corse; `direttiTratta` ne è la versione ridotta.
+  `riassuntoTratta` = gruppi per `categoria` (Trenord: linea), dal più frequente, con
+  min/max/orari; `tipico` = mediana delle durate; `piuVeloce` (a parità il primo);
+  `tratta` = treno con più corse nel gruppo più frequente, a parità il più veloce.
+- `percorsoTipico(indice, etichetta)` = { tratte: [{treno, da, a, minuti, riassunto}],
+  tipico (somma), meglio (minuti del calcolo, usati dai colori della mappa) }. Se il
+  treno mostrato in due tratte di fila ha lo stesso numero e il diretto esiste, le unisce
+  (senza: 143 percorsi su 6770 con "cambio" sullo stesso treno, es. Torino→Bussoleno→Susa).
+- app.js: `htmlTempi` (tipico in grande; "il più veloce X alle HH:MM" per i diretti, "al
+  meglio X" coi cambi; "La mappa usa il treno più veloce…"), `htmlDiretti` (gruppi; oltre
+  12 orari il gruppo si apre a richiesta), `htmlTratte` riceve un percorsoTipico. Linee
+  sulla mappa, provenienza e prosecuzione seguono il treno mostrato. Le alternative
+  mostrano il tipico + "al meglio".
+- `SCARTO_PIU_VELOCE = 3`: sotto questo scarto niente riga "più veloce" né riga di
+  spiegazione. Scelta dell'implementazione per la riga di spiegazione (il piano dice
+  "quando differiscono"): con 1-2 minuti comparirebbe quasi ovunque, e il piano chiede
+  che Torino→Racconigi (28 tipico, 27 al meglio) non cambi oltre ai gruppi.
+- Caso Racconigi→Fossano (11/11/2026): SFM 23-24 min, 17 corse; RV 15-19 min, 4 corse
+  (07:52, 18:23, 19:23, 20:24); tipico 23; più veloce **15** alle 20:24 (RV 3109: 20:24 →
+  20:39; il piano diceva 16 calcolandolo con la vecchia regola); treno mostrato SFM 26756.
+- Limite noto: il più veloce nella scheda è quello del giorno scelto, tra TUTTE le corse;
+  la mappa usa la corsa più veloce di ogni treno da capo a capo. Possono differire di
+  poco: es. Rho→Milano C. mappa 18, scheda "il più veloce 10 alle 06:50".
 
 ## Frequenze dei diretti (dalla 0.6.0)
 - Lo scanner tiene, per ogni corsa: `giorni` (bit k = circola nel k-esimo

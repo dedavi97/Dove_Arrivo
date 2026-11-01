@@ -88,22 +88,28 @@ function stazioneVisibile(stazione, abitantiMin, origine) {
   return stazione.id === origine || stazione.abitanti === undefined || stazione.abitanti >= abitantiMin;
 }
 
-// Quante corse dirette fa una tratta e a che ora partono; con meno di
-// SOGLIA_TRATTA_RARA corse avvisa. Oltre 12 orari l'elenco si apre a richiesta.
-function htmlDiretti(diretti, giorniTipo) {
-  if (!diretti || !diretti.orari.length) return "";
-  const n = diretti.orari.length;
-  const orari = diretti.orari.map(formattaOrario).join(", ");
-  const quando = `<span class="quando">orari di mercoledì ${formattaData(giorniTipo[diretti.giorno]).slice(0, 5)}</span>`;
+// Corse dirette di una tratta raggruppate per tipo di servizio, dal più frequente: durata,
+// numero di corse, orari. Con meno di SOGLIA_TRATTA_RARA corse avvisa; un gruppo con più di 12
+// orari li apre a richiesta.
+function htmlDiretti(riassunto, giorniTipo) {
+  if (!riassunto || !riassunto.orari.length) return "";
+  const n = riassunto.orari.length;
+  const quando = `<span class="quando">orari di mercoledì ${formattaData(giorniTipo[riassunto.giorno]).slice(0, 5)}</span>`;
   const titolo = `${n} ${n === 1 ? "diretto" : "diretti"} al giorno`;
-  if (n < SOGLIA_TRATTA_RARA) {
-    return `<span class="diretti rara"><span class="avviso" aria-hidden="true">⚠</span> ${titolo}: ${orari} ${quando}` +
-      `<span class="nota-rara">Pochi treni: controlla l'orario prima di partire</span></span>`;
-  }
-  if (n > 12) {
-    return `<details class="diretti"><summary>${titolo} · vedi orari</summary>${orari} ${quando}</details>`;
-  }
-  return `<span class="diretti">${titolo}: ${orari} ${quando}</span>`;
+  const rara = n < SOGLIA_TRATTA_RARA;
+  const testa = rara
+    ? `<span class="diretti-titolo rara"><span class="avviso" aria-hidden="true">⚠</span> ${titolo}</span> ${quando}` +
+      `<span class="nota-rara">Pochi treni: controlla l'orario prima di partire</span>`
+    : `<span class="diretti-titolo">${titolo}</span> ${quando}`;
+  const gruppi = riassunto.gruppi.map((g) => {
+    const k = g.orari.length;
+    const intestazione = `<strong>${escapeHtml(g.categoria)}</strong> · ${testoIntervallo(g.min, g.max)} · ${k} ${k === 1 ? "corsa" : "corse"}`;
+    const orari = g.orari.map(formattaOrario).join(", ");
+    return k > 12
+      ? `<details class="gruppo"><summary>${intestazione}</summary>${orari}</details>`
+      : `<div class="gruppo">${intestazione}: ${orari}</div>`;
+  });
+  return `<div class="diretti">${testa}${gruppi.join("")}</div>`;
 }
 
 // Fonte (meta.fonti) di un operatore, per sapere se il suo orario è scaduto.
@@ -412,13 +418,14 @@ function tocca(id) {
 
 // ---------------------------------------------------------------- scheda della meta
 
-// Elenco delle tratte di un percorso: treno, da→a, durata, operatore, provenienza,
-// prosecuzione, diretti al giorno, avviso orario scaduto. Serve al percorso e all'alternativa.
-function htmlTratte(etichetta) {
+// Elenco delle tratte di un percorso (da percorsoTipico): treno più frequente, da→a, tempo
+// tipico, operatore, provenienza, prosecuzione, orari per gruppo, avviso orario scaduto.
+// Serve al percorso e alle alternative.
+function htmlTratte(tipico) {
   const rete = stato.rete;
   const nome = (sid) => escapeHtml(stato.perId.get(sid).nome);
   const righe = [];
-  etichetta.tratte.forEach((t, k) => {
+  tipico.tratte.forEach((t, k) => {
     const treno = rete.treni[t.treno];
     const fermate = treno.fermate;
     if (k > 0) righe.push(`<li class="cambio"><i class="anello" aria-hidden="true"></i> Cambio a ${nome(fermate[t.da].stazione)}</li>`);
@@ -439,9 +446,9 @@ function htmlTratte(etichetta) {
     righe.push(
       `<li class="tratta"><span class="treno">${escapeHtml(treno.categoria)} ${escapeHtml(treno.numero)}</span>` +
         `<span class="da-a">${nome(fermate[t.da].stazione)} → ${nome(fermate[t.a].stazione)}</span>` +
-        `<span class="durata">${formattaDurata(minutiTratta(rete, t))}</span>` +
+        `<span class="durata">${formattaDurata(t.minuti)}</span>` +
         `<span class="prosegue">${prosegue}</span>` +
-        htmlDiretti(direttiTratta(stato.indice, fermate[t.da].stazione, fermate[t.a].stazione), rete.meta.giorni_tipo) +
+        htmlDiretti(t.riassunto, rete.meta.giorni_tipo) +
         scaduta +
         `</li>`
     );
@@ -470,11 +477,28 @@ function percorsoQuandoManca(etichetta, meta) {
   if (!rare.length) return undefined;
   const maxCambi = Math.min(3, Math.max(stato.maxCambi, etichetta.tratte.length));
   return percorsiAlternativi(stato.rete, (t) => aziendaAmmessa(t, stato.imp.spente), stato.origine, meta,
-    rare, maxCambi, stato.maxOre * 60);
+    rare, maxCambi, stato.maxOre * 60).map((alt) => percorsoTipico(stato.indice, alt));
 }
 
 // Sezione "Negli altri orari": ogni alternativa è una scheda con titolo (via, tempo, cambi),
 // tasto "Mostra sulla mappa" (spenti all'inizio: la mappa resta pulita) e treni a scomparsa.
+// Tempo in grande: quello tipico. Sotto, se diverso, il più veloce (o "al meglio" se ci sono
+// cambi) e perché la mappa dice un altro tempo.
+function htmlTempi(tipico) {
+  const cambi = tipico.tratte.length - 1;
+  const righe = [`<p class="totale"><strong>${formattaDurata(tipico.tipico)}</strong> ${testoCambi(cambi)}</p>`];
+  const veloce = cambi === 0 && tipico.tratte[0].riassunto ? tipico.tratte[0].riassunto.piuVeloce : null;
+  if (veloce && tipico.tipico - veloce.durata >= SCARTO_PIU_VELOCE) {
+    righe.push(`<p class="meglio">il più veloce ${formattaDurata(veloce.durata)} alle ${formattaOrario(veloce.partenza)}</p>`);
+  } else if (cambi > 0 && tipico.tipico !== tipico.meglio) {
+    righe.push(`<p class="meglio">al meglio ${formattaDurata(tipico.meglio)}</p>`);
+  }
+  if (tipico.tipico - tipico.meglio >= SCARTO_PIU_VELOCE) {
+    righe.push(`<p class="nota spiega-tempi">La mappa usa il treno più veloce; di solito ci vogliono ${formattaDurata(tipico.tipico)}.</p>`);
+  }
+  return righe.join("");
+}
+
 function htmlAlternativa(alternative, mostrate) {
   const n = alternative.length;
   const intro = `<h3><span class="linea-alternativa" aria-hidden="true"></span> Negli altri orari` +
@@ -487,9 +511,10 @@ function htmlAlternativa(alternative, mostrate) {
   const blocchi = alternative.map((alt, k) => {
     const via = stazioniCambio(stato.rete, alt).map(nome).join(", ");
     const acceso = mostrate.has(k);
+    const meglio = alt.tipico !== alt.meglio ? ` · al meglio ${formattaDurata(alt.meglio)}` : "";
     return `<div class="opzione">` +
-      `<div class="opzione-testa"><span>${n > 1 ? `${k + 1}. ` : ""}Via ${via} · <strong>${formattaDurata(alt.minuti)}</strong> ` +
-      `${testoCambi(alt.tratte.length - 1)}</span>` +
+      `<div class="opzione-testa"><span>${n > 1 ? `${k + 1}. ` : ""}Via ${via} · <strong>${formattaDurata(alt.tipico)}</strong> ` +
+      `${testoCambi(alt.tratte.length - 1)}${meglio}</span>` +
       `<button type="button" class="bottone piccolo" data-alternativa="${k}" aria-pressed="${acceso}">` +
       `${acceso ? "Nascondi dalla mappa" : "Mostra sulla mappa"}</button></div>` +
       `<details><summary>Treni e diretti al giorno</summary>${htmlTratte(alt)}</details></div>`;
@@ -517,6 +542,7 @@ function mostraScheda(id) {
     : "";
   const partiDaQui = `<button type="button" class="bottone" data-azione="parti">Parti da qui</button>`;
   let alternativa;
+  let tipico = null;
 
   if (!etichetta) {
     const cambi = stato.maxCambi === 0 ? "senza cambi" : `con al massimo ${testoCambi(stato.maxCambi)}`;
@@ -525,14 +551,15 @@ function mostraScheda(id) {
       `e ${formattaDurata(stato.maxOre * 60)} di treno.</p>` +
       `<div class="azioni">${partiDaQui}</div>`;
   } else {
+    tipico = percorsoTipico(stato.indice, etichetta);
     alternativa = percorsoQuandoManca(etichetta, id);
     stato.alternative = alternativa || [];
     for (const k of [...stato.altMostrate]) if (k >= stato.alternative.length) stato.altMostrate.delete(k);
-    const conTrenord = [...etichetta.tratte, ...(alternativa || []).flatMap((a) => a.tratte)]
+    const conTrenord = [...tipico.tratte, ...(alternativa || []).flatMap((a) => a.tratte)]
       .some((t) => rete.treni[t.treno].operatore === "Trenord");
     corpo.innerHTML = comune +
-      `<p class="totale"><strong>${formattaDurata(etichetta.minuti)}</strong> ${testoCambi(etichetta.tratte.length - 1)}</p>` +
-      htmlTratte(etichetta) +
+      htmlTempi(tipico) +
+      htmlTratte(tipico) +
       (alternativa === undefined ? "" : htmlAlternativa(alternativa, stato.altMostrate)) +
       `<div class="azioni">` +
       `<a class="bottone primario" href="${URL_TRENITALIA}" target="_blank" rel="noopener">Verifica prezzo</a>` +
@@ -550,13 +577,13 @@ function mostraScheda(id) {
     const acceso = stato.altMostrate.has(k);
     tasto.setAttribute("aria-pressed", String(acceso));
     tasto.textContent = acceso ? "Nascondi dalla mappa" : "Mostra sulla mappa";
-    disegnaPercorso(etichetta, alternativeMostrate());
+    disegnaPercorso(tipico, alternativeMostrate());
   }));
   document.getElementById("scheda").hidden = false;
   document.getElementById("suggerimento").hidden = true; // con la scheda aperta non serve e coprirebbe la mappa
   colora();
   if (!etichetta) stato.alternative = [];
-  disegnaPercorso(etichetta, alternativeMostrate());
+  disegnaPercorso(tipico, alternativeMostrate());
 }
 
 function chiudiScheda() {
@@ -828,6 +855,6 @@ if (typeof document !== "undefined") {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    changelogInHtml, escapeHtml, raggioStazione, aziendaAmmessa, stazioniServite, ORE_MAX, htmlDiretti, htmlFonti, fonteDi, testoCambi, nelPerimetro, stazioneVisibile, testoSoglia, SOGLIE_ABITANTI,
+    changelogInHtml, escapeHtml, raggioStazione, htmlTempi, aziendaAmmessa, stazioniServite, ORE_MAX, htmlDiretti, htmlFonti, fonteDi, testoCambi, nelPerimetro, stazioneVisibile, testoSoglia, SOGLIE_ABITANTI,
   };
 }

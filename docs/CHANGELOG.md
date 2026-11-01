@@ -3,6 +3,17 @@
 Le versioni sono in ordine dalla più recente. I soli aggiornamenti dei dati
 (`data: aggiornamento rete GG/MM/AAAA`) non compaiono qui.
 
+## 0.11.0 — 01/11/2026
+- La scheda è onesta sui tempi: in grande il tempo tipico (quello "a metà" tra
+  tutte le corse dirette), sotto il più veloce con il suo orario se è molto più
+  rapido. Con i cambi: la somma dei tempi tipici e "al meglio X min". La mappa
+  resta colorata col treno più veloce, e la scheda lo spiega quando serve.
+- Orari divisi per tipo di treno, dal più frequente, ognuno con durata e numero
+  di corse. Esempio, Racconigi → Fossano: SFM 23-24 min, 17 corse; RV 15-19 min,
+  4 corse.
+- Il treno indicato per ogni tratta è quello del gruppo più frequente, non il
+  più veloce raro: provenienza, prosecuzione e linee sulla mappa seguono lui.
+
 ## 0.10.1 — 01/11/2026
 - Tempi più precisi: la durata di una tratta ora va dalla partenza dal
   treno all'arrivo, senza contare la sosta nella stazione in cui si sale.

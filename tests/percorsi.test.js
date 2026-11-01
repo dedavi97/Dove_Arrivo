@@ -251,11 +251,13 @@ test("durata di una tratta: arrivo meno partenza, senza la sosta in A", () => {
     fermate: [{ stazione: "A", minuti_dalla_partenza: 0 }, { stazione: "B", minuti_dalla_partenza: 28 }, { stazione: "C", minuti_dalla_partenza: 44 }],
     profili: [[0, 29, 45], [0, 30, 46]],
     arrivi: [[0, 28, 45], [0, 29, 44]],
+    profilo_veloce: 1,
   };
   assert.strictEqual(P.durataCorsa(t, 0, 1, 2), 16);       // 45 − 29
   assert.strictEqual(P.durataCorsa(t, 1, 1, 2), 14);       // 44 − 30
-  assert.strictEqual(P.durataMinima(t, 1, 2), 14);
-  assert.strictEqual(P.durataMinima(treno("v", ["A", 0], ["B", 10]), 0, 1), 10); // dati senza arrivi
+  assert.strictEqual(P.durataVeloce(t, 1, 2), 14);        // dalla corsa più veloce del treno
+  assert.strictEqual(P.durataVeloce(t, 0, 1), 29);
+  assert.strictEqual(P.durataVeloce(treno("v", ["A", 0], ["B", 10]), 0, 1), 10); // dati senza arrivi
 });
 
 test("rete reale: RV 3107 Racconigi → Fossano 16 min, RV 3109 15 min", () => {
@@ -264,8 +266,109 @@ test("rete reale: RV 3107 Racconigi → Fossano 16 min, RV 3109 15 min", () => {
   const durata = (numero) => {
     const t = rete.treni.find((x) => x.numero === numero && x.fermate.some((f) => f.stazione === id("Racconigi")));
     const ids = t.fermate.map((f) => f.stazione);
-    return P.durataMinima(t, ids.indexOf(id("Racconigi")), ids.indexOf(id("Fossano")));
+    return P.durataVeloce(t, ids.indexOf(id("Racconigi")), ids.indexOf(id("Fossano")));
   };
   assert.strictEqual(durata("3107"), 16);
   assert.strictEqual(durata("3109"), 15);
+});
+
+test("riassuntoTratta: gruppi dal più frequente, mediana, più veloce, treno mostrato", () => {
+  const conOrari = (numero, categoria, fermate, durata, partenze) => ({
+    ...treno(numero, ...fermate),
+    categoria,
+    profili: [fermate.map(([, m]) => m)],
+    arrivi: [fermate.map(([, m]) => m)],
+    profilo_veloce: 0,
+    corse: partenze.map((p) => [p, 0, 1]),
+    durata,
+  });
+  const rete = {
+    meta: { giorni_tipo: ["2026-11-11"] },
+    stazioni: [],
+    treni: [
+      conOrari("10", "RV", [["A", 0], ["B", 16]], 16, [1224]),                  // raro e veloce
+      conOrari("20", "SFM", [["A", 0], ["B", 23]], 23, [300, 400, 500, 600]),
+      conOrari("21", "SFM", [["Z", 0], ["A", 5], ["B", 29]], 24, [700]),        // altra sequenza
+    ],
+  };
+  const r = P.riassuntoTratta(P.creaIndice(rete), "A", "B");
+  assert.deepStrictEqual(r.gruppi.map((g) => [g.categoria, g.min, g.max, g.orari.length]), [["SFM", 23, 24, 5], ["RV", 16, 16, 1]]);
+  assert.strictEqual(r.tipico, 23);
+  assert.deepStrictEqual(r.piuVeloce, { durata: 16, partenza: 1224 });
+  assert.strictEqual(rete.treni[r.tratta.treno].numero, "20");
+  assert.strictEqual(P.mediana([10, 20]), 15);
+  assert.strictEqual(P.testoIntervallo(16, 19), "16-19 min");
+  assert.strictEqual(P.testoIntervallo(23, 23), "23 min");
+
+  // percorso con treno raro come unica possibilità: si mostra quello
+  const soloRaro = P.percorsoTipico(P.creaIndice({ ...rete, treni: [rete.treni[0]] }), { minuti: 16, tratte: [{ treno: 0, da: 0, a: 1 }] });
+  assert.deepStrictEqual([soloRaro.tipico, soloRaro.meglio, soloRaro.tratte[0].treno], [16, 16, 0]);
+  // un solo tipo di treno: un gruppo solo, tipico = più veloce
+  const unTipo = P.riassuntoTratta(P.creaIndice({ ...rete, treni: [rete.treni[1]] }), "A", "B");
+  assert.strictEqual(unTipo.gruppi.length, 1);
+  assert.strictEqual(unTipo.tipico, unTipo.piuVeloce.durata);
+});
+
+test("percorsoTipico senza orari nei dati: resta il treno del calcolo", () => {
+  const e = P.calcolaMete(indice, "A", 0, 600).get("B");
+  const t = P.percorsoTipico(indice, e);
+  assert.deepStrictEqual([t.tipico, t.meglio, t.tratte[0].treno, t.tratte[0].riassunto], [20, 20, e.tratte[0].treno, null]);
+});
+
+test("rete reale: Racconigi → Fossano, tipico 23, più veloce 15 alle 20:24, SFM in alto", () => {
+  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+  const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
+  const ind = P.creaIndice(rete);
+  const r = P.riassuntoTratta(ind, id("Racconigi"), id("Fossano"));
+  assert.strictEqual(r.tipico, 23);
+  assert.deepStrictEqual([r.piuVeloce.durata, P.formattaOrario(r.piuVeloce.partenza)], [15, "20:24"]);
+  assert.deepStrictEqual(r.gruppi.map((g) => [g.categoria, g.orari.length]), [["SFM", 17], ["RV", 4]]);
+  assert.deepStrictEqual(r.gruppi[1].orari.map(P.formattaOrario), ["07:52", "18:23", "19:23", "20:24"]);
+  assert.strictEqual(rete.treni[r.tratta.treno].categoria, "SFM");
+  // la mappa resta sul più veloce, la scheda mostra l'SFM
+  const e = P.calcolaMete(ind, id("Racconigi"), 0, 120).get(id("Fossano"));
+  assert.strictEqual(e.minuti, 15);
+  const t = P.percorsoTipico(ind, e);
+  assert.deepStrictEqual([t.tipico, t.meglio, rete.treni[t.tratte[0].treno].categoria], [23, 15, "SFM"]);
+});
+
+test("rete reale: Torino Porta Nuova → Racconigi, stessi 5 orari, divisi in gruppi", () => {
+  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+  const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
+  const r = P.riassuntoTratta(P.creaIndice(rete), id("Torino Porta Nuova"), id("Racconigi"));
+  assert.deepStrictEqual(r.orari.map(P.formattaOrario), ["06:41", "07:20", "17:55", "18:55", "19:55"]);
+  assert.deepStrictEqual(r.gruppi.map((g) => [g.categoria, g.orari.length]), [["RV", 4], ["SFM", 1]]);
+  assert.strictEqual(rete.treni[r.tratta.treno].categoria, "RV");
+  assert.ok(r.tipico - r.piuVeloce.durata < P.SCARTO_PIU_VELOCE, "nessuna riga in più");
+});
+
+test("rete reale: Torino Porta Nuova → Milano Centrale resta diretto", () => {
+  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+  const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
+  const e = P.calcolaMete(P.creaIndice(rete), id("Torino Porta Nuova"), 3, 360).get(id("Milano Centrale"));
+  assert.strictEqual(e.tratte.length, 1);
+});
+
+test("percorsoTipico: stesso treno più frequente in due tratte di fila diventa un diretto", () => {
+  const conOrari = (numero, fermate, partenze) => ({
+    ...treno(numero, ...fermate),
+    profili: [fermate.map(([, m]) => m)],
+    arrivi: [fermate.map(([, m]) => m)],
+    profilo_veloce: 0,
+    corse: partenze.map((p) => [p, 0, 1]),
+  });
+  const rete = {
+    meta: { giorni_tipo: ["2026-11-11"] },
+    stazioni: [],
+    treni: [
+      conOrari("7", [["A", 0], ["B", 40], ["C", 55]], [300, 400, 500]), // il frequente, fa tutto
+      conOrari("8", [["A", 0], ["B", 30]], [600]),                      // più veloce fino a B
+      conOrari("9", [["B", 0], ["C", 10]], [700]),                      // più veloce da B
+    ],
+  };
+  const ind = P.creaIndice(rete);
+  const e = { minuti: 40, tratte: [{ treno: 1, da: 0, a: 1 }, { treno: 2, da: 0, a: 1 }] };
+  const t = P.percorsoTipico(ind, e);
+  assert.strictEqual(t.tratte.length, 1);
+  assert.deepStrictEqual([rete.treni[t.tratte[0].treno].numero, t.tipico, t.meglio], ["7", 55, 40]);
 });

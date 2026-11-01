@@ -418,6 +418,7 @@ def test_costruisci_rete_scrive_profili_e_corse():
     (treno,) = r["treni"]
     assert treno["numero"] == "12"                                   # il più veloce per il calcolo
     assert treno["corse"] == [[600, 0, 1], [700, 1, 1]]              # ma tutte le corse negli orari
+    assert treno["arrivi"][treno["profilo_veloce"]] == [0, 25]       # il profilo del più veloce
 
 
 # --- tracciati (0.8.0) ------------------------------------------------------------

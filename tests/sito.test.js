@@ -121,22 +121,58 @@ test("nelPerimetro: Italia esclude solo l'estero, una regione solo sé stessa", 
   assert.ok(!nelPerimetro({ regione: "Liguria" }, "Piemonte"));
 });
 
-test("htmlDiretti: tratta rara con avviso, normale, molti orari a scomparsa", () => {
-  global.formattaOrario = require("../docs/percorsi.js").formattaOrario;
-  global.SOGLIA_TRATTA_RARA = require("../docs/percorsi.js").SOGLIA_TRATTA_RARA;
-  global.formattaData = require("../docs/rete.js").formattaData;
+function globaliScheda() {
+  const P = require("../docs/percorsi.js");
+  Object.assign(global, {
+    formattaOrario: P.formattaOrario, formattaDurata: P.formattaDurata, testoIntervallo: P.testoIntervallo,
+    SOGLIA_TRATTA_RARA: P.SOGLIA_TRATTA_RARA, SCARTO_PIU_VELOCE: P.SCARTO_PIU_VELOCE,
+    formattaData: require("../docs/rete.js").formattaData,
+  });
+}
+
+test("htmlDiretti: gruppi per tipo di treno, avviso se pochi, elenco lungo a scomparsa", () => {
+  globaliScheda();
   const { htmlDiretti } = require("../docs/app.js");
   const giorni = ["2026-11-04", "2026-11-25"];
-  const rara = htmlDiretti({ giorno: 1, orari: [401, 440, 1075, 1135, 1195] }, giorni);
+  const gruppo = (categoria, min, max, orari) => ({ categoria, min, max, orari });
+  const orariRari = [401, 440, 1075, 1135, 1195];
+  const rara = htmlDiretti({ giorno: 1, orari: orariRari, gruppi: [gruppo("RV", 27, 31, [440, 1075, 1135, 1195]), gruppo("SFM", 38, 38, [401])] }, giorni);
   assert.match(rara, /⚠/);
-  assert.match(rara, /5 diretti al giorno: 06:41, 07:20, 17:55, 18:55, 19:55/);
+  assert.match(rara, /5 diretti al giorno/);
+  assert.match(rara, /<strong>RV<\/strong> · 27-31 min · 4 corse: 07:20, 17:55, 18:55, 19:55/);
+  assert.match(rara, /<strong>SFM<\/strong> · 38 min · 1 corsa: 06:41/);
+  assert.ok(rara.indexOf(">RV<") < rara.indexOf(">SFM<"), "il gruppo più frequente in alto");
   assert.match(rara, /Pochi treni: controlla l'orario/);
   assert.match(rara, /mercoledì 25\/11/);
-  const normale = htmlDiretti({ giorno: 0, orari: [360, 420, 480, 540, 600, 660] }, giorni);
+  const sei = [360, 420, 480, 540, 600, 660];
+  const normale = htmlDiretti({ giorno: 0, orari: sei, gruppi: [gruppo("REG", 20, 20, sei)] }, giorni);
   assert.doesNotMatch(normale, /⚠|<details/);
-  const molti = htmlDiretti({ giorno: 0, orari: Array.from({ length: 20 }, (_, i) => 300 + 30 * i) }, giorni);
-  assert.match(molti, /<details/);
+  const venti = Array.from({ length: 20 }, (_, i) => 300 + 30 * i);
+  const molti = htmlDiretti({ giorno: 0, orari: venti, gruppi: [gruppo("S5", 40, 42, venti)] }, giorni);
+  assert.match(molti, /<details class="gruppo"><summary><strong>S5<\/strong> · 40-42 min · 20 corse<\/summary>/);
   assert.strictEqual(htmlDiretti(null, giorni), "");
+});
+
+test("htmlTempi: tipico in grande, più veloce solo se conviene, al meglio coi cambi", () => {
+  globaliScheda();
+  global.testoCambi = require("../docs/app.js").testoCambi;
+  const { htmlTempi } = require("../docs/app.js");
+  const diretto = (tipico, durata, partenza, meglio = durata) => ({
+    tipico, meglio, tratte: [{ riassunto: { piuVeloce: { durata, partenza } } }],
+  });
+  const lungo = htmlTempi(diretto(23, 15, 1224));
+  assert.match(lungo, /<strong>23 min<\/strong> diretto/);
+  assert.match(lungo, /il più veloce 15 min alle 20:24/);
+  assert.match(lungo, /La mappa usa il treno più veloce; di solito ci vogliono 23 min/);
+  const vicino = htmlTempi(diretto(28, 27, 1075));   // meno di 3 minuti: niente righe in più
+  assert.doesNotMatch(vicino, /più veloce/);
+  const uguale = htmlTempi(diretto(35, 35, 330));
+  assert.doesNotMatch(uguale, /più veloce|al meglio/);
+  const conCambio = htmlTempi({ tipico: 90, meglio: 70, tratte: [{ riassunto: null }, { riassunto: null }] });
+  assert.match(conCambio, /<strong>1 h 30<\/strong> 1 cambio/);
+  assert.match(conCambio, /al meglio 1 h 10/);
+  const cambioUguale = htmlTempi({ tipico: 70, meglio: 70, tratte: [{ riassunto: null }, { riassunto: null }] });
+  assert.doesNotMatch(cambioUguale, /al meglio/);
 });
 
 test("fonti: elenco con validità, avviso se scaduta, operatore per nome", () => {

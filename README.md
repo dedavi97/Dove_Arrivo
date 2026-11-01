@@ -2,8 +2,8 @@
 
 Mappa scura della rete dei treni regionali di tutta Italia (Trenitalia e Trenord). Scegli una stazione di partenza,
 quanti cambi al massimo e quante ore al massimo: la mappa colora le mete
-raggiungibili in base al tempo di viaggio. Cliccando una meta vedi il percorso,
-quanti treni diretti ci sono al giorno su ogni tratta e a che ora partono.
+raggiungibili in base al tempo di viaggio del treno più veloce. Cliccando una meta vedi
+il percorso con il tempo tipico e gli orari dei treni diretti, divisi per tipo di treno.
 
 Niente prezzi: il pulsante "Verifica prezzo" apre il sito Trenitalia.
 

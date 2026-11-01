@@ -189,6 +189,7 @@ def _treno(gruppo):
         "fermate": [{"stazione": s, "minuti_dalla_partenza": m} for s, m in c.fermate],
         "profili": profili,
         "arrivi": arrivi,
+        "profilo_veloce": arrivi.index([m for _, m in c.fermate]),
         "corse": corse,
     }
     if c.operatore:

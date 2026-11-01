@@ -12,13 +12,14 @@ function durataCorsa(treno, profilo, i, j) {
   return treno.arrivi[profilo][j] - treno.profili[profilo][i];
 }
 
-// La durata più breve tra tutte le corse di un treno (stessa sequenza di fermate) da i a j.
+// Durata della tratta per il calcolo: quella della corsa più veloce del treno da capo a capo
+// (profilo_veloce). NON la più breve tra tutte le corse: unire la corsa più rapida di un pezzo
+// con quella di un altro inventa percorsi (RV 2011 Rho→Milano fa 10 min solo alle 06:50, e
+// Torino→Milano risultava "con cambio a Rho" invece del diretto).
 // File dati senza gli arrivi (prima della 0.10.1): differenza tra gli arrivi del più veloce.
-function durataMinima(treno, i, j) {
+function durataVeloce(treno, i, j) {
   if (!treno.arrivi) return treno.fermate[j].minuti_dalla_partenza - treno.fermate[i].minuti_dalla_partenza;
-  let minima = Infinity;
-  for (let p = 0; p < treno.arrivi.length; p++) minima = Math.min(minima, durataCorsa(treno, p, i, j));
-  return minima;
+  return durataCorsa(treno, treno.profilo_veloce, i, j);
 }
 
 function creaIndice(rete, ammesso = () => true) {
@@ -61,7 +62,7 @@ function calcolaMete(indice, origine, maxCambi, maxMinuti, cambiVietati = null) 
         if (ultima && ultima.treno === t) continue; // restare sullo stesso treno non è un cambio
         const fermate = rete.treni[t].fermate;
         for (let j = i + 1; j < fermate.length; j++) {
-          const minuti = base.minuti + durataMinima(rete.treni[t], i, j);
+          const minuti = base.minuti + durataVeloce(rete.treni[t], i, j);
           if (minuti > maxMinuti) break;
           const arrivo = fermate[j].stazione;
           const attuale = nuovi.get(arrivo) || migliori.get(arrivo);
@@ -111,39 +112,128 @@ function stazioniCambio(rete, etichetta) {
 }
 
 function minutiTratta(rete, tratta) {
-  return durataMinima(rete.treni[tratta.treno], tratta.da, tratta.a);
+  return durataVeloce(rete.treni[tratta.treno], tratta.da, tratta.a);
 }
+
+// Tra tempo tipico e più veloce: sotto questo scarto la scheda non aggiunge righe.
+const SCARTO_PIU_VELOCE = 3;
 
 // Una tratta con meno di queste corse dirette al giorno è "rara": la scheda avvisa.
 const SOGLIA_TRATTA_RARA = 6;
 
-// Tutti i treni che vanno da A a B senza cambi, qualunque sia la loro sequenza di
-// fermate (es. RV + SFM). Per ogni giorno tipo si raccolgono gli orari di partenza
-// da A e si sceglie il giorno con più corse, così i lavori di un giorno non falsano.
-// Restituisce { giorno: indice in meta.giorni_tipo, orari: [minuti dalla mezzanotte] }
-// oppure null se il file dati non ha gli orari (versioni precedenti alla 0.6.0).
-function direttiTratta(indice, a, b) {
+// Tutte le corse che vanno da A a B senza cambi, qualunque sia la loro sequenza di fermate
+// (es. RV + SFM). Per ogni giorno tipo si raccolgono le corse e si sceglie il giorno con più
+// corse, così i lavori di un giorno non falsano. Due corse alla stessa ora contano una volta.
+// Restituisce { giorno: indice in meta.giorni_tipo, corse: [{ partenza (minuti dalla
+// mezzanotte), durata, t, i, j }] in ordine di orario } oppure null se il file dati non ha
+// gli orari (versioni precedenti alla 0.6.0).
+function corseDirette(indice, a, b) {
   const { rete, passaggi } = indice;
   const nGiorni = ((rete.meta && rete.meta.giorni_tipo) || []).length;
   if (!nGiorni) return null;
-  const perGiorno = Array.from({ length: nGiorni }, () => new Set());
+  const perGiorno = Array.from({ length: nGiorni }, () => new Map());
   let conOrari = false;
   for (const { t, i } of passaggi.get(a) || []) {
     const treno = rete.treni[t];
     if (!treno.corse) continue;
     conOrari = true;
-    if (!treno.fermate.some((f, k) => k > i && f.stazione === b)) continue;
+    const j = treno.fermate.findIndex((f, k) => k > i && f.stazione === b);
+    if (j < 0) continue;
     for (const [inizio, profilo, giorni] of treno.corse) {
       const partenza = inizio + treno.profili[profilo][i];
-      for (let g = 0; g < nGiorni; g++) if (giorni & (1 << g)) perGiorno[g].add(partenza);
+      const durata = treno.arrivi ? durataCorsa(treno, profilo, i, j) : treno.profili[profilo][j] - treno.profili[profilo][i];
+      for (let g = 0; g < nGiorni; g++) {
+        if (!(giorni & (1 << g))) continue;
+        const gia = perGiorno[g].get(partenza);
+        if (!gia || durata < gia.durata) perGiorno[g].set(partenza, { partenza, durata, t, i, j });
+      }
     }
   }
   if (!conOrari) return null;
   let giorno = 0;
-  perGiorno.forEach((orari, g) => {
-    if (orari.size > perGiorno[giorno].size) giorno = g;
+  perGiorno.forEach((corse, g) => {
+    if (corse.size > perGiorno[giorno].size) giorno = g;
   });
-  return { giorno, orari: [...perGiorno[giorno]].sort((x, y) => x - y) };
+  return { giorno, corse: [...perGiorno[giorno].values()].sort((x, y) => x.partenza - y.partenza) };
+}
+
+function direttiTratta(indice, a, b) {
+  const diretti = corseDirette(indice, a, b);
+  return diretti && { giorno: diretti.giorno, orari: diretti.corse.map((c) => c.partenza) };
+}
+
+function mediana(numeri) {
+  const ordinati = [...numeri].sort((x, y) => x - y);
+  const metà = Math.floor(ordinati.length / 2);
+  return ordinati.length % 2 ? ordinati[metà] : Math.round((ordinati[metà - 1] + ordinati[metà]) / 2);
+}
+
+// Riassunto delle corse dirette A→B per la scheda: gruppi per tipo di servizio (categoria; per
+// Trenord la linea), dal più frequente; tempo tipico (mediana delle durate); il più veloce (a
+// parità il primo della giornata); la tratta del treno da mostrare, cioè quello con più corse
+// nel gruppo più frequente. null se non ci sono corse o orari.
+function riassuntoTratta(indice, a, b) {
+  const diretti = corseDirette(indice, a, b);
+  if (!diretti || !diretti.corse.length) return null;
+  const { corse, giorno } = diretti;
+  const perCategoria = new Map();
+  for (const c of corse) {
+    const categoria = indice.rete.treni[c.t].categoria;
+    if (!perCategoria.has(categoria)) perCategoria.set(categoria, []);
+    perCategoria.get(categoria).push(c);
+  }
+  const gruppi = [...perCategoria].map(([categoria, delGruppo]) => {
+    const durate = delGruppo.map((c) => c.durata);
+    return {
+      categoria,
+      min: Math.min(...durate),
+      max: Math.max(...durate),
+      orari: delGruppo.map((c) => c.partenza),
+      corse: delGruppo,
+    };
+  }).sort((x, y) => y.orari.length - x.orari.length || x.min - y.min);
+
+  // Il treno con più corse nel gruppo più frequente; a parità il più veloce, poi il primo.
+  const conteggio = new Map();
+  for (const c of gruppi[0].corse) conteggio.set(c.t, (conteggio.get(c.t) || 0) + 1);
+  const esempio = gruppi[0].corse.reduce((m, c) => {
+    const differenza = conteggio.get(c.t) - conteggio.get(m.t);
+    return differenza > 0 || (differenza === 0 && c.durata < m.durata) ? c : m;
+  });
+
+  const piuVeloce = corse.reduce((m, c) => (c.durata < m.durata ? c : m));
+  return {
+    giorno,
+    orari: corse.map((c) => c.partenza),
+    gruppi,
+    tipico: mediana(corse.map((c) => c.durata)),
+    piuVeloce: { durata: piuVeloce.durata, partenza: piuVeloce.partenza },
+    tratta: { treno: esempio.t, da: esempio.i, a: esempio.j },
+  };
+}
+
+// Il percorso come lo mostra la scheda: stesse stazioni di cambio, ma per ogni tratta il treno
+// più frequente e il tempo tipico. { tratte: [{ treno, da, a, minuti, riassunto }], tipico
+// (somma dei tipici), meglio (tempo del più veloce, quello dei colori della mappa) }.
+function percorsoTipico(indice, etichetta) {
+  const { rete } = indice;
+  const tratte = etichetta.tratte.map((t) => {
+    const f = rete.treni[t.treno].fermate;
+    const riassunto = riassuntoTratta(indice, f[t.da].stazione, f[t.a].stazione);
+    return riassunto
+      ? { ...riassunto.tratta, minuti: riassunto.tipico, riassunto }
+      : { ...t, minuti: minutiTratta(rete, t), riassunto: null };
+  });
+  // Se il treno più frequente di due tratte di fila è lo stesso (es. Torino→Bussoleno→Susa con
+  // lo stesso SFM) il cambio non serve: diventano una tratta sola, se il diretto esiste.
+  for (let k = tratte.length - 1; k > 0; k--) {
+    const prima = rete.treni[tratte[k - 1].treno];
+    const dopo = rete.treni[tratte[k].treno];
+    if (prima.numero !== dopo.numero) continue;
+    const unita = riassuntoTratta(indice, prima.fermate[tratte[k - 1].da].stazione, dopo.fermate[tratte[k].a].stazione);
+    if (unita) tratte.splice(k - 1, 2, { ...unita.tratta, minuti: unita.tipico, riassunto: unita });
+  }
+  return { tratte, tipico: tratte.reduce((s, t) => s + t.minuti, 0), meglio: etichetta.minuti };
 }
 
 // Percorsi alternativi per le ore in cui le tratte dirette "rare" (meno di
@@ -195,6 +285,12 @@ function formattaOrario(minuti) {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
+// "23 min" oppure "16-19 min"; con le ore "1 h 05 - 1 h 20"
+function testoIntervallo(min, max) {
+  if (min === max) return formattaDurata(min);
+  return max < 60 ? `${min}-${max} min` : `${formattaDurata(min)} - ${formattaDurata(max)}`;
+}
+
 // <1h verde, 1-2h giallo, >2h rosso
 function fascia(minuti) {
   return minuti < 60 ? "verde" : minuti <= 120 ? "giallo" : "rosso";
@@ -209,7 +305,7 @@ function formattaDurata(minuti) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    SOGLIA_CAMBIO_MINUTI, SOGLIA_TRATTA_RARA, durataCorsa, durataMinima, creaIndice, calcolaMete, restoTratta, provenienzaTratta, fermateTratta, stazioniCambio,
-    minutiTratta, direttiTratta, percorsoAlternativo, percorsiAlternativi, formattaOrario, fascia, formattaDurata,
+    SOGLIA_CAMBIO_MINUTI, SOGLIA_TRATTA_RARA, durataCorsa, durataVeloce, creaIndice, calcolaMete, restoTratta, provenienzaTratta, fermateTratta, stazioniCambio,
+    minutiTratta, corseDirette, direttiTratta, riassuntoTratta, percorsoTipico, mediana, testoIntervallo, SCARTO_PIU_VELOCE, percorsoAlternativo, percorsiAlternativi, formattaOrario, fascia, formattaDurata,
   };
 }

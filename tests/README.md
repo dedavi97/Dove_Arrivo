@@ -16,9 +16,10 @@ Entrambi devono essere verdi prima di ogni commit di tappa.
 - `sito.test.js`: lettura e controllo di rete.json (anche quello pubblicato),
   date, segmenti della mappa, novità, e che `docs/CHANGELOG.md` sia uguale a `CHANGELOG.md`.
 - `percorsi.test.js`: calcolo delle mete a giri (cambi, tempo massimo, solo
-  in avanti, soglia per i cambi), tratte, colori, treni diretti per tratta;
-  più controlli sulla rete reale (Torino Porta Nuova → Asti diretto,
-  Torino Porta Nuova → Racconigi con i suoi 5 orari).
+  in avanti, soglia per i cambi), durata arrivo − partenza, tratte, colori, treni
+  diretti, tempo tipico e gruppi di orari; più controlli sulla rete reale (Torino
+  Porta Nuova → Asti e → Milano Centrale diretti, → Racconigi con i suoi 5 orari,
+  Racconigi → Fossano con tipico 23 e più veloce 15).
 - `test_fonti.py`: più fonti — abbinamento delle stazioni (codice solo se
   vicino, nome, tabella manuale), linee e numeri Trenord, orario senza
   calendar.txt, fonte scaduta (dati vecchi tenuti + avviso), fonte non
