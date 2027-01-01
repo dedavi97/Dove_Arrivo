@@ -25,6 +25,7 @@ jobs:
     env:
       TZ: Europe/Rome
       PUBBLICA: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.pubblica == true) }}
+    # Gli esiti sono parole ("ok"), non numeri: per GitHub un passaggio saltato == '0' è vero.
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -39,18 +40,18 @@ jobs:
       - name: Scansione e controlli
         id: dati
         run: |
-          esito=0
-          python -u -m scanner --automatico || esito=$?
+          esito=bloccato
+          if python -u -m scanner --automatico; then esito=ok; fi
           echo "esito=$esito" >> "$GITHUB_OUTPUT"
       - name: Test sui dati nuovi
         id: test
-        if: steps.dati.outputs.esito == '0'
+        if: steps.dati.outputs.esito == 'ok'
         run: |
-          esito=0
+          esito=ok
           prova() { # nome, comando...
             local nome=$1 log="$RUNNER_TEMP/test.txt"; shift
             if "$@" > "$log" 2>&1; then tail -n 12 "$log"; return; fi
-            cat "$log"; esito=1
+            cat "$log"; esito=fallito
             echo "::error::Dati NON aggiornati: un test $nome è fallito. Chiedi a Claude Code di guardare questa esecuzione."
             { echo "## ❌ Test $nome fallito: online restano i dati di prima"; echo '```'; tail -n 40 "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           }
@@ -59,10 +60,10 @@ jobs:
           echo "esito=$esito" >> "$GITHUB_OUTPUT"
       - name: Pubblica il file dati
         id: pubblica
-        if: env.PUBBLICA == 'true' && steps.test.outputs.esito == '0'
+        if: env.PUBBLICA == 'true' && steps.test.outputs.esito == 'ok'
         run: |
-          esito=0
-          python -m scanner --pubblica || esito=$?
+          esito=fallita
+          if python -m scanner --pubblica; then esito=ok; fi
           echo "esito=$esito" >> "$GITHUB_OUTPUT"
       - name: Ricostruisce il sito
         if: steps.pubblica.outputs.pubblicato == 'si'
@@ -75,7 +76,7 @@ jobs:
             exit 1
           }
       - name: Nota per le prove
-        if: env.PUBBLICA != 'true' && steps.test.outputs.esito == '0'
+        if: env.PUBBLICA != 'true' && steps.test.outputs.esito == 'ok'
         run: |
           echo "::notice::Prova riuscita: controlli e test passati. Niente è stato pubblicato."
           echo "**Era una prova: niente è stato pubblicato.**" >> "$GITHUB_STEP_SUMMARY"
@@ -86,7 +87,7 @@ jobs:
           PUBBLICAZIONE: ${{ steps.pubblica.outputs.esito }}
         run: |
           # Il fallimento di questo passaggio fa partire la mail di GitHub.
-          if [ "$DATI" != 0 ] || [ "$TEST" != 0 ] || { [ "$PUBBLICA" = true ] && [ "$PUBBLICAZIONE" != 0 ]; }; then
+          if [ "$DATI" != ok ] || [ "$TEST" != ok ] || { [ "$PUBBLICA" = true ] && [ "$PUBBLICAZIONE" != ok ]; }; then
             echo "Dati non aggiornati: i motivi sono in cima alla pagina di questa esecuzione."
             exit 1
           fi

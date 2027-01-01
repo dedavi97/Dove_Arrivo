@@ -151,6 +151,10 @@ Trappole:
 - `corse_considerate` NON è un indicatore di salute: conta le corse distinte nei 4 giorni,
   e quando i giorni stanno a cavallo di due orari raddoppia (01/11/2026: 12453 contro
   9400 del 01/01/2027, con ~6000 treni Trenitalia al giorno in entrambi i casi).
+- Nelle condizioni `if:` l'esito di un passaggio saltato è vuoto, e per GitHub vuoto == '0' è
+  VERO: gli esiti sono parole (`ok`). Trovato con l'errore simulato (diceva "Prova riuscita").
+- dati.lombardia.it ignora la fine dell'indirizzo di download: per simulare un guasto
+  Trenord va cambiato il codice del dataset (`zzzz-zzzz` → 404).
 - Lo schedule parte solo dal file su main; GitHub lo sospende dopo 60 giorni senza attività
   nel repo (per questo si salva la data anche a rete identica).
 - Sul PC non c'è `gh`: avvio a mano e log completi solo dal sito, con l'accesso di Davide;
