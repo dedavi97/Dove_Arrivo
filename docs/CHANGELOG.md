@@ -3,6 +3,13 @@
 Le versioni sono in ordine dalla più recente. I soli aggiornamenti dei dati
 (`data: aggiornamento rete GG/MM/AAAA`) non compaiono qui.
 
+## 0.13.0 — 01/01/2027
+- Nuova grafica, nello stile di Dove Vado: partenza, cursori e percorso stanno in
+  un solo pannello, a sinistra della mappa (sotto, sul telefono), che non la copre più.
+- Sul telefono, scelta una meta, il pannello mostra subito il percorso.
+- Nuovi caratteri, colori e pulsanti più facili da toccare. La mappa di sfondo,
+  i calcoli e le funzioni restano gli stessi.
+
 ## 0.12.0 — 01/01/2027
 - I dati si aggiornano da soli ogni settimana, il martedì mattina. Prima di
   pubblicare si controlla che non manchino aziende, treni, stazioni o

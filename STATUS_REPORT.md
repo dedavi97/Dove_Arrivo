@@ -1,8 +1,8 @@
 # Stato del progetto
 
-**Versione:** 0.12.0 — 01/01/2027
-**Ultima tappa:** aggiornamento automatico dei dati ogni settimana
-**Prossimo passo:** controllare il primo avvio programmato (martedì 05/01/2027); poi da decidere con Davide: "Orari del giorno" + casella "Arrivo", pulsante prezzo
+**Versione:** 0.13.0 — 01/01/2027
+**Ultima tappa:** nuova grafica nello stile di Dove_Vado
+**Prossimo passo:** controllare il primo avvio programmato (martedì 05/01/2027); poi "Orari del giorno" + casella "Arrivo", pulsante prezzo
 
 ## Cosa funziona
 - **Sito** (https://dedavi97.github.io/Dove_Arrivo/): tutta Italia, 2110
@@ -14,7 +14,7 @@
   tempo tipico (e il più veloce), da dove arriva e dove prosegue ogni treno, orari dei
   diretti divisi per tipo di treno (⚠ se meno di 6, con il percorso "negli altri orari"); percorso evidenziato, cambi con anello
   viola; "Verifica prezzo" (Trenitalia), "Sito Trenord" se serve, "Parti da qui".
-- Impostazioni (anche quali aziende usare), Aiuto, Informazioni (fonti con le date di validità).
+- Opzioni (anche quali aziende usare), Aiuto, Informazioni (fonti con le date di validità).
 - I dati si aggiornano da soli il martedì mattina (GitHub Actions), solo se passano
   tutti i controlli.
 - `Aggiorna_Dati.bat` (a mano) aggiorna i dati da entrambe le aziende in ~12 secondi;

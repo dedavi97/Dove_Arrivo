@@ -27,6 +27,7 @@
 - [x] 0.11.1 Preparazione all'aggiornamento automatico: avviso scaduto alla data di
   oggi, download più robusti, .bat che si allinea con GitHub, test su orari fissi
 - [x] 0.12.0 Aggiornamento automatico dei dati ogni settimana (GitHub Actions)
+- [x] 0.13.0 Revamp grafico nello stile di Dove_Vado (mappa di sfondo invariata)
 - [ ] "Orari del giorno": soluzioni vere tra partenza e meta, con attese ai cambi
   (richiesta di Davide 31/10/2026, evoluzione della modalità "real time" del 27/10).
   Idea:
@@ -70,7 +71,6 @@
 - Alleggerire l'interfaccia.
 - Nomi con l'accento grave al posto dell'apostrofo nel nuovo orario Trenitalia
   ("L`Aquila", "Ca` di Boschetti"): sistemarli in `bel_nome`.
-- Revamp grafico: stile più vicino a Dove_Vado, da definire con Davide.
 - Trenitalia Tper (Emilia-Romagna): Davide sta indagando sulle fonti.
 - Altri operatori regionali: Trenitalia Tper (Emilia-Romagna, Davide sta
   indagando), poi ferrovie locali (GTT, Circumvesuviana, FSE, ARST…). Con lo

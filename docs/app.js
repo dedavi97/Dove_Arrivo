@@ -198,6 +198,7 @@ function mostraStato(titolo, testo) {
 
 function creaMappa() {
   mappa = L.map("mappa", { zoomSnap: 0.5 }).setView(CENTRO_INIZIALE, ZOOM_INIZIALE);
+  mappa.zoomControl.setPosition("topright"); // a sinistra c'è la legenda
   // Tile OpenStreetMap (libere, senza chiave), scurite via CSS in .mappa-scura (style.css).
   // CARTO dark dal 2026 chiede una chiave API.
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -356,22 +357,21 @@ const ZOOM_MAX_PERCORSO = 10;
 const SCARTO_ZOOM_PER_AVVICINARE = 2;
 
 function inquadra(limiti) {
-  const scheda = document.getElementById("scheda");
-  const largo = window.matchMedia("(min-width: 760px)").matches;
-  const margineBasso = largo ? 30 : scheda.offsetHeight + 30;
-  const margineDestro = largo ? scheda.offsetWidth + 30 : 30;
+  // Il pannello sta accanto alla mappa (sotto, sul telefono) e non la copre: bastano i margini
+  // per la legenda in alto e i pulsanti dello zoom a destra.
+  const [sinistra, alto, destra, basso] = [30, 50, 70, 30];
   const dimensioni = mappa.getSize();
   const visibile = L.latLngBounds(
-    mappa.containerPointToLatLng([30, 50]),
-    mappa.containerPointToLatLng([dimensioni.x - margineDestro, dimensioni.y - margineBasso])
+    mappa.containerPointToLatLng([sinistra, alto]),
+    mappa.containerPointToLatLng([dimensioni.x - destra, dimensioni.y - basso])
   );
-  const margini = L.point(30 + margineDestro, 50 + margineBasso);
+  const margini = L.point(sinistra + destra, alto + basso);
   const zoomAdatto = Math.min(mappa.getBoundsZoom(limiti, false, margini), ZOOM_MAX_PERCORSO);
   const troppoPiccolo = zoomAdatto - mappa.getZoom() >= SCARTO_ZOOM_PER_AVVICINARE;
   if (visibile.contains(limiti) && !troppoPiccolo) return;
   mappa.fitBounds(limiti, {
-    paddingTopLeft: [30, 50],
-    paddingBottomRight: [margineDestro, margineBasso],
+    paddingTopLeft: [sinistra, alto],
+    paddingBottomRight: [destra, basso],
     maxZoom: Math.max(mappa.getZoom(), ZOOM_MAX_PERCORSO),
   });
 }
@@ -401,7 +401,7 @@ function meteVisibili() {
 function aggiornaSuggerimento() {
   const box = document.getElementById("suggerimento");
   if (!stato.origine) {
-    box.textContent = "Tocca una stazione o cercala in alto per scegliere la partenza";
+    box.textContent = "Scrivi una stazione qui sopra, oppure toccala sulla mappa.";
   } else if (!stato.mete.size) {
     box.textContent = "Nessuna meta raggiungibile con questi limiti: prova ad aumentare cambi o ore";
   } else if (!meteVisibili()) {
@@ -545,7 +545,8 @@ function alternativeMostrate() {
 }
 
 function mostraScheda(id) {
-  if (stato.meta !== id) stato.altMostrate = new Set(); // altra meta: alternative spente
+  const altraMeta = stato.meta !== id;
+  if (altraMeta) stato.altMostrate = new Set(); // alternative spente
   stato.meta = id;
   const rete = stato.rete;
   const nome = (sid) => escapeHtml(stato.perId.get(sid).nome);
@@ -596,10 +597,19 @@ function mostraScheda(id) {
     disegnaPercorso(tipico, alternativeMostrate());
   }));
   document.getElementById("scheda").hidden = false;
-  document.getElementById("suggerimento").hidden = true; // con la scheda aperta non serve e coprirebbe la mappa
+  document.getElementById("suggerimento").hidden = true; // con la scheda aperta non serve
+  if (altraMeta) mostraInizioScheda(); // non quando si muovono i cursori: il pannello salterebbe
   colora();
   if (!etichetta) stato.alternative = [];
   disegnaPercorso(tipico, alternativeMostrate());
+}
+
+// Porta il percorso in vista: sul telefono il pannello è basso e sopra ci sono ricerca e cursori.
+function mostraInizioScheda() {
+  const pannello = document.getElementById("pannello");
+  const stretto = window.matchMedia("(max-width: 899px)").matches;
+  const scheda = document.getElementById("scheda").getBoundingClientRect();
+  pannello.scrollTop = stretto ? pannello.scrollTop + scheda.top - pannello.getBoundingClientRect().top : 0;
 }
 
 function chiudiScheda() {

@@ -121,6 +121,15 @@ avanti lungo le fermate. Per ogni meta il percorso più breve in minuti.
 - Niente cache di Actions (si cancella dopo 7 giorni senza uso).
 - Mai proseguire in silenzio se manca una fonte (tabella in "Aggiornamento automatico").
 
+## Grafica (dalla 0.13.0)
+- Stile di Dove_Vado (colori, Inter + JetBrains Mono da Google Fonts, pulsanti da 44 px),
+  ma **la mappa di sfondo resta OpenStreetMap scurita**: decisione di Davide 01/01/2027,
+  scartata quella con i soli confini. Nome mostrato "Dove Arrivo".
+- `body` è una griglia: `.testata`, `.pannello` (400 px) e `.contenuto` (mappa). Sotto 900 px:
+  testata, mappa 42%, pannello. La scheda sta NEL pannello e non copre la mappa, quindi
+  `inquadra()` usa margini fissi. I punti qui sotto su "scheda a destra / in basso" sono storici.
+- `mostraInizioScheda()` scorre il pannello solo quando cambia la meta, non coi cursori.
+
 ## Aggiornamento automatico (dalla 0.12.0)
 - `.github/workflows/aggiorna_dati.yml`: martedì 04:23 UTC; a mano con la casella
   "Pubblica" (spenta di base); push sul ramo `prova-aggiornamento` = prova.
