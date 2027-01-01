@@ -42,10 +42,10 @@
   (es. Connection Scan Algorithm). Nessun server.
   Caso di prova noto: Torino PN → Racconigi, dove con gli orari veri vince via
   Cavallermaggiore (16 min di attesa) su via Carmagnola (48).
-  Da decidere con Davide prima di iniziare:
-  - tempo minimo per cambiare treno (proposta 5 min, forse per stazione)
-  - aggiungere sabato e domenica ai giorni tipo (oggi solo 4 mercoledì)
-  - quante soluzioni mostrare e fino a che ora
+  Deciso da Davide (01/01/2027), si fa DOPO il revamp grafico:
+  - tempo minimo per cambiare treno: regolabile nelle Opzioni, 5 minuti di base
+  - anche sabato e domenica (dire quanto pesa il file dati prima di pubblicare)
+  - 5 soluzioni alla volta dopo l'ora scelta, con "Mostra altre" fino a fine giornata
   - limite noto da dire nell'Aiuto: solo regionali Trenitalia + Trenord, niente
     Frecce/Tper, quindi su tratte lunghe Trenitalia può trovare soluzioni migliori
 - [ ] Casella "Arrivo" (richiesta di Davide 01/11/2026, insieme a "Orari del
