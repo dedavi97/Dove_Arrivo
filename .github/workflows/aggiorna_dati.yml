@@ -1,0 +1,93 @@
+# Aggiorna i dati da solo ogni martedì. Le regole su cosa si può pubblicare: scanner/controlli.py.
+# A mano: scheda Actions → "Aggiorna i dati" → "Run workflow".
+# Per spegnerlo: scheda Actions → "Aggiorna i dati" → "..." → "Disable workflow".
+name: Aggiorna i dati
+on:
+  schedule:
+    - cron: "23 4 * * 2" # martedì, 05:23 in Italia (06:23 con l'ora legale); GitHub può tardare
+  workflow_dispatch:
+    inputs:
+      pubblica:
+        description: "Pubblica i dati sul sito (se i controlli passano)"
+        type: boolean
+        default: false
+  push: # solo per le prove su questo ramo: non pubblica niente
+    branches: [prova-aggiornamento]
+permissions:
+  contents: write # il commit del file dati
+  pages: write # per i commit fatti da un'azione GitHub non ricostruisce il sito da solo
+concurrency: aggiorna-dati
+jobs:
+  aggiorna:
+    name: Treni regionali
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Europe/Rome
+      PUBBLICA: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.pubblica == true) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v7
+        with: { node-version: "24" }
+      - name: Prepara
+        run: |
+          python -m pip install --quiet pytest==9.1.1
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Scansione e controlli
+        id: dati
+        run: |
+          esito=0
+          python -u -m scanner --automatico || esito=$?
+          echo "esito=$esito" >> "$GITHUB_OUTPUT"
+      - name: Test sui dati nuovi
+        id: test
+        if: steps.dati.outputs.esito == '0'
+        run: |
+          esito=0
+          prova() { # nome, comando...
+            local nome=$1 log="$RUNNER_TEMP/test.txt"; shift
+            if "$@" > "$log" 2>&1; then tail -n 12 "$log"; return; fi
+            cat "$log"; esito=1
+            echo "::error::Dati NON aggiornati: un test $nome è fallito. Chiedi a Claude Code di guardare questa esecuzione."
+            { echo "## ❌ Test $nome fallito: online restano i dati di prima"; echo '```'; tail -n 40 "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          }
+          prova Python python -m pytest -q tests
+          prova Node node --test "tests/**/*.test.js"
+          echo "esito=$esito" >> "$GITHUB_OUTPUT"
+      - name: Pubblica il file dati
+        id: pubblica
+        if: env.PUBBLICA == 'true' && steps.test.outputs.esito == '0'
+        run: |
+          esito=0
+          python -m scanner --pubblica || esito=$?
+          echo "esito=$esito" >> "$GITHUB_OUTPUT"
+      - name: Ricostruisce il sito
+        if: steps.pubblica.outputs.pubblicato == 'si'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl -sS --fail -X POST -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/pages/builds" || {
+            echo "::error::Dati pubblicati su GitHub, ma la ricostruzione del sito non è partita: il sito mostra ancora quelli vecchi."
+            exit 1
+          }
+      - name: Nota per le prove
+        if: env.PUBBLICA != 'true' && steps.test.outputs.esito == '0'
+        run: |
+          echo "::notice::Prova riuscita: controlli e test passati. Niente è stato pubblicato."
+          echo "**Era una prova: niente è stato pubblicato.**" >> "$GITHUB_STEP_SUMMARY"
+      - name: Esito finale
+        env:
+          DATI: ${{ steps.dati.outputs.esito }}
+          TEST: ${{ steps.test.outputs.esito }}
+          PUBBLICAZIONE: ${{ steps.pubblica.outputs.esito }}
+        run: |
+          # Il fallimento di questo passaggio fa partire la mail di GitHub.
+          if [ "$DATI" != 0 ] || [ "$TEST" != 0 ] || { [ "$PUBBLICA" = true ] && [ "$PUBBLICAZIONE" != 0 ]; }; then
+            echo "Dati non aggiornati: i motivi sono in cima alla pagina di questa esecuzione."
+            exit 1
+          fi
+          echo "Tutto a posto."

@@ -3,6 +3,13 @@
 Le versioni sono in ordine dalla più recente. I soli aggiornamenti dei dati
 (`data: aggiornamento rete GG/MM/AAAA`) non compaiono qui.
 
+## 0.12.0 — 01/01/2027
+- I dati si aggiornano da soli ogni settimana, il martedì mattina. Prima di
+  pubblicare si controlla che non manchino aziende, treni, stazioni o
+  collegamenti importanti: se qualcosa non torna, online restano i dati di prima.
+- "Dati al" indica l'ultimo controllo riuscito, anche se gli orari non sono cambiati.
+- Anche Aggiorna_Dati.bat mostra l'esito dei controlli prima di chiedere se pubblicare.
+
 ## 0.11.1 — 01/01/2027
 - L'avviso "orario scaduto" ora guarda la data di oggi: compare dal giorno
   dopo la scadenza anche se i dati non sono stati aggiornati nel frattempo.

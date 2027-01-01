@@ -87,6 +87,16 @@ def validita(archivio):
     return _data(min(date)), _data(max(date))
 
 
+def data_preparazione(archivio):
+    """Il giorno in cui l'orario è stato preparato (feed_version "2026-12-18T10:54:16Z"), None se non c'è."""
+    if "feed_info.txt" not in archivio.namelist():
+        return None
+    try:
+        return datetime.date.fromisoformat((next(_righe(archivio, "feed_info.txt"), {}).get("feed_version") or "")[:10])
+    except ValueError:
+        return None
+
+
 def _primo_mercoledi_feriale(da, fine):
     """Primo mercoledì da `da` in poi, entro `fine`, non festivo e fuori dalle feste natalizie."""
     giorno = da

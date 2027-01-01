@@ -29,6 +29,8 @@ def carica_popolazione(percorso_zip):
     for riga in csv.reader(io.StringIO(testo), delimiter=";"):
         if len(riga) >= 6 and riga[2].strip() == ETA_TOTALE:
             abitanti[riga[0]] = (riga[1], int(riga[5]))
+    if not abitanti:
+        raise ValueError("file della popolazione ISTAT senza i totali attesi: il formato è cambiato?")
     return abitanti
 
 

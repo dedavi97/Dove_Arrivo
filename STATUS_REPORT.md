@@ -1,12 +1,12 @@
 # Stato del progetto
 
-**Versione:** 0.11.1 — 01/01/2027
-**Ultima tappa:** preparazione all'aggiornamento automatico dei dati
-**Prossimo passo:** 0.12.0 aggiornamento automatico; poi da decidere con Davide: "Orari del giorno" + casella "Arrivo", pulsante prezzo
+**Versione:** 0.12.0 — 01/01/2027
+**Ultima tappa:** aggiornamento automatico dei dati ogni settimana
+**Prossimo passo:** controllare il primo avvio programmato (martedì 05/01/2027); poi da decidere con Davide: "Orari del giorno" + casella "Arrivo", pulsante prezzo
 
 ## Cosa funziona
-- **Sito** (https://dedavi97.github.io/Dove_Arrivo/): tutta Italia, 2102
-  stazioni e 2405 treni regionali (Trenitalia 2062, Trenord 343). Scegli la
+- **Sito** (https://dedavi97.github.io/Dove_Arrivo/): tutta Italia, 2110
+  stazioni e 2385 treni regionali (Trenitalia 2030, Trenord 355, dati del 01/01/2027). Scegli la
   partenza toccando una stazione o cercandola per nome; cursori per cambi
   (0–3), ore (30 min – 12 h) e abitanti minimi del comune. Mete colorate per
   tempo, legenda sempre visibile.
@@ -15,7 +15,9 @@
   diretti divisi per tipo di treno (⚠ se meno di 6, con il percorso "negli altri orari"); percorso evidenziato, cambi con anello
   viola; "Verifica prezzo" (Trenitalia), "Sito Trenord" se serve, "Parti da qui".
 - Impostazioni (anche quali aziende usare), Aiuto, Informazioni (fonti con le date di validità).
-- `Aggiorna_Dati.bat` aggiorna i dati da entrambe le aziende in ~12 secondi;
+- I dati si aggiornano da soli il martedì mattina (GitHub Actions), solo se passano
+  tutti i controlli.
+- `Aggiorna_Dati.bat` (a mano) aggiorna i dati da entrambe le aziende in ~12 secondi;
   il riepilogo è diviso per fonte e segnala orari scaduti o in scadenza.
 - Le linee seguono i binari (tracciato Trenitalia); quelle Trenord sono dritte.
 - File dati: 2,7 MB (circa 355 KB scaricati, compressi).
@@ -31,4 +33,4 @@
 - Mancano Trenitalia Tper (Emilia-Romagna) e le ferrovie locali.
 - Le linee Domodossola–Milano di Trenord (R23, RE4) oggi risultano autobus:
   non compaiono.
-- La Valle d'Aosta non compare (Ivrea–Aosta servita solo da autobus).
+- In Valle d'Aosta compare una sola stazione (Ivrea–Aosta servita quasi solo da autobus).

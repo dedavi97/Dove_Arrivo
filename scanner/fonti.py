@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from . import abbina, gtfs, scarica
+from . import abbina, controlli, gtfs, scarica
 
 AVVISO_SCADENZA_GIORNI = 30
 
@@ -24,6 +24,7 @@ class Fonte:
     file: str                             # nome del file nella cache
     categoria: Callable                   # riga di routes.txt -> categoria da mostrare, o None per escluderla
     attribuzione: str
+    controlla_eta: bool = False           # avvisa se l'orario non viene più rifatto (vedi controlli)
     obbligatoria: bool = False            # senza la fonte principale non si costruisce nulla
     prefisso_id: str = ""                 # per gli id delle stazioni nuove (non abbinate)
     codice_base: Optional[Callable[[str], str]] = None  # id nella fonte -> id Trenitalia da provare
@@ -52,6 +53,7 @@ TRENITALIA = Fonte(
     categoria=gtfs.categorie_trenitalia({"REG", "RV", "SFM", "MET"}),
     attribuzione="Orario Trenitalia: Trenitalia S.p.A. / CCISS MMTIS (NAP), conversione GTFS di Clément Desouche, CC-BY-4.0.",
     obbligatoria=True,
+    controlla_eta=True,  # la conversione la fa una persona sola
 )
 
 TRENORD = Fonte(
@@ -79,9 +81,10 @@ class Letta:
     forme: dict = field(default_factory=dict)  # {(operatore, shape_id): [(lat, lon), ...]}
 
 
-def prepara(fonte, avvisi, barra=None):
+def prepara(fonte, avvisi, barra=None, rigido=False):
     """Percorso dell'orario nella cache, riscaricato solo se è cambiato. None se la fonte
-    (non obbligatoria) non è disponibile e non è mai stata scaricata."""
+    (non obbligatoria) non è disponibile e non è mai stata scaricata. rigido (aggiornamento
+    automatico): niente ripieghi sulla copia vecchia, se non si scarica è un errore."""
     cache = scarica.CACHE / fonte.file
     timbro = cache.with_suffix(".data")
     try:
@@ -90,7 +93,7 @@ def prepara(fonte, avvisi, barra=None):
         versione = None
         problema = errore
     gia = timbro.read_text(encoding="utf-8").strip() if timbro.exists() else None
-    if cache.exists() and (versione is None or versione == gia):
+    if cache.exists() and (versione == gia if versione else not rigido):
         if versione is None:
             avvisi.append(f"{fonte.nome}: impossibile controllare se c'è un orario nuovo, uso quello già scaricato ({problema})")
         print(f"    {fonte.nome}: orario già scaricato e ancora attuale")
@@ -101,6 +104,8 @@ def prepara(fonte, avvisi, barra=None):
         timbro.write_text(versione or "", encoding="utf-8")
         return cache
     except (ConnectionError, FileNotFoundError) as errore:
+        if rigido:
+            raise ConnectionError(f"orario {fonte.nome} non scaricabile ({errore})") from errore
         if cache.exists():
             avvisi.append(f"ATTENZIONE {fonte.nome}: orario nuovo non scaricabile, uso la copia già scaricata ({errore})")
             return cache
@@ -135,6 +140,8 @@ def leggi(fonte, percorso, giorni, oggi, avvisi, barra=None):
         )
     elif fine < oggi + datetime.timedelta(days=AVVISO_SCADENZA_GIORNI):
         avvisi.append(f"{fonte.nome}: l'orario scade il {fine:%d/%m/%Y}, dopo servirà quello nuovo")
+    if fonte.controlla_eta and (vecchio := controlli.avviso_eta(fonte.nome, gtfs.data_preparazione(archivio), oggi)):
+        avvisi.append(vecchio)
     corse, stazioni, avvisi_lettura = gtfs.leggi_corse(archivio, giorni_fonte, fonte.categoria, barra, fonte.nome)
     avvisi += [f"{fonte.nome}: {a}" for a in avvisi_lettura]
     if not fonte.codici_uic:

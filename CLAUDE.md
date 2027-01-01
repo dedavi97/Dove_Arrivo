@@ -121,6 +121,41 @@ avanti lungo le fermate. Per ogni meta il percorso più breve in minuti.
 - Niente cache di Actions (si cancella dopo 7 giorni senza uso).
 - Mai proseguire in silenzio se manca una fonte (tabella in "Aggiornamento automatico").
 
+## Aggiornamento automatico (dalla 0.12.0)
+- `.github/workflows/aggiorna_dati.yml`: martedì 04:23 UTC; a mano con la casella
+  "Pubblica" (spenta di base); push sul ramo `prova-aggiornamento` = prova.
+  Fuori da main non pubblica MAI (condizione nel workflow + controllo in `--pubblica`).
+- Ordine: `python -m scanner --automatico` (scansione + controlli, scrive il file solo se
+  passano, anche se la rete è identica: cambia la data) → test Python e Node →
+  `python -m scanner --pubblica` (commit + push del solo rete.json) → richiesta di
+  ricostruire il sito → "Esito finale", che fallisce se qualcosa è bloccato (fa partire la mail).
+- `scanner/controlli.py` = tutte le soglie. Blocco: fonte senza treni; treni, stazioni o
+  treni di una fonte oltre −10%; regione con ≥20 stazioni più che dimezzata ("Estero"
+  escluso); ≥2 dei 7 collegamenti diretti mancanti. Avviso: 1 collegamento mancante;
+  orario Trenitalia preparato da più di 45 giorni (`feed_version`); scadenza entro 30 giorni.
+  Il confronto è con il file dell'ultimo commit, non con quello sul disco.
+- `scanner/automatico.py` = messaggi per GitHub (`::error::`, `::warning::`, riepilogo).
+
+| Fonte che manca | In automatico |
+|---|---|
+| Trenitalia o Trenord non scaricabile | Blocco: restano i dati online |
+| Orario Trenord scaduto | Si pubblica con i suoi dati vecchi, con avviso |
+| Orario Trenitalia senza più giorni tipo | Blocco con messaggio chiaro |
+| ISTAT o confini dei comuni | Comune e abitanti dal rete.json online, con avviso; stazioni nuove senza dato |
+| Confini delle regioni | Regione dal rete.json online, con avviso; blocco se ci sono stazioni nuove |
+
+Trappole:
+- I commit fatti col GITHUB_TOKEN non fanno ricostruire GitHub Pages: serve la
+  chiamata `pages/builds` (permesso `pages: write`).
+- Su GitHub la cache dello scanner è sempre vuota: si riscarica tutto ogni volta.
+- `corse_considerate` NON è un indicatore di salute: conta le corse distinte nei 4 giorni,
+  e quando i giorni stanno a cavallo di due orari raddoppia (01/11/2026: 12453 contro
+  9400 del 01/01/2027, con ~6000 treni Trenitalia al giorno in entrambi i casi).
+- Lo schedule parte solo dal file su main; GitHub lo sospende dopo 60 giorni senza attività
+  nel repo (per questo si salva la data anche a rete identica).
+- Sul PC non c'è `gh`: avvio a mano e log completi solo dal sito, con l'accesso di Davide;
+  esito e riquadri si leggono dall'API pubblica (`actions/runs`, `check-runs/<id>/annotations`).
+
 ## Dalla 0.11.1
 - "Orario scaduto" nel sito = `orarioScaduto(fonte, oggi)` in app.js: confronta
   `validita_al` con la data di oggi (ultimo giorno compreso). `meta.fonti[].scaduta`

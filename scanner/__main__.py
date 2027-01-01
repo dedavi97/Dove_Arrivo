@@ -1,9 +1,15 @@
-"""Scansione completa: python -m scanner [--solo-scansione]"""
+"""Scansione completa: python -m scanner [--solo-scansione | --automatico | --pubblica]
+
+Senza opzioni (Aggiorna_Dati.bat) chiede se pubblicare; --automatico e --pubblica servono a
+GitHub Actions (.github/workflows/aggiorna_dati.yml)."""
 import datetime
+import os
+import re
 import sys
+import traceback
 from pathlib import Path
 
-from . import comuni, costruisci, fonti, pubblica, regioni, rete, scarica
+from . import automatico, comuni, controlli, costruisci, fonti, pubblica, regioni, rete, scarica
 
 RADICE = Path(__file__).resolve().parent.parent
 FILE_DATI = RADICE / "docs" / "data" / "rete.json"
@@ -16,6 +22,7 @@ FONTE_TERRITORIO = (
     "Abitanti: ISTAT, popolazione residente al 1° gennaio {anno}, CC-BY-4.0."
 )
 FASI = 6
+ERRORI_TERRITORIO = (OSError, ValueError, KeyError)  # download fallito o file diverso dal previsto
 
 
 def fase(numero, testo):
@@ -29,29 +36,60 @@ def barra(frazione):
         print()
 
 
-def prepara_orari(avvisi):
+def prepara_orari(avvisi, rigido):
     fase(1, "Orari: controllo se ce ne sono di nuovi e li scarico")
     percorsi = []
     for fonte in fonti.FONTI:
-        percorso = fonti.prepara(fonte, avvisi, barra)
+        percorso = fonti.prepara(fonte, avvisi, barra, rigido)
         if percorso:
             percorsi.append((fonte, percorso))
     return percorsi
 
 
-def prepara_regioni():
+def prepara_regioni(pubblicata, avvisi):
+    """Restituisce (funzione stazione -> regione, stazioni nuove senza regione nota). Se i confini
+    non si scaricano si usano le regioni della rete pubblicata: una stazione nuova non si saprebbe
+    dove metterla, e chi chiama deve fermarsi."""
     fase(2, "Confini delle regioni")
     file = scarica.CACHE / "regioni.geojson"
-    if file.exists():
-        print("    già scaricati in precedenza")
-    else:
-        scarica.scarica_file(REGIONI_URL, file.name, barra)
-    return regioni.carica_regioni(file)
+    nuove = []
+    try:
+        if file.exists():
+            print("    già scaricati in precedenza")
+        else:
+            scarica.scarica_file(REGIONI_URL, file.name, barra)
+        elenco = regioni.carica_regioni(file)
+        return (lambda s: regioni.regione_di(s.lat, s.lon, s.uic, elenco)), nuove
+    except ERRORI_TERRITORIO as errore:
+        if pubblicata is None:
+            raise
+        avvisi.append(f"ATTENZIONE confini delle regioni non disponibili: uso le regioni dei dati online ({errore})")
+    note = {s["id"]: s["regione"] for s in pubblicata["stazioni"]}
+
+    def regione_di(stazione):
+        if stazione.id not in note:
+            nuove.append(stazione.nome)
+        return note.get(stazione.id, regioni.ESTERO)
+    return regione_di, nuove
 
 
-def prepara_comuni(oggi):
-    """Restituisce (funzione stazione -> (comune, abitanti) o None, anno della popolazione)."""
+def prepara_comuni(oggi, pubblicata, avvisi):
+    """Restituisce (funzione stazione -> (comune, abitanti) o None, anno della popolazione). Se ISTAT
+    o i confini dei comuni non sono disponibili si tengono comune e abitanti della rete pubblicata."""
     fase(3, "Comuni e abitanti (ISTAT)")
+    try:
+        return _comuni_da_istat(oggi)
+    except ERRORI_TERRITORIO as errore:
+        if pubblicata is None:
+            raise
+        avvisi.append("ATTENZIONE comuni e abitanti non disponibili: tengo quelli dei dati online, "
+                      f"le stazioni nuove restano senza ({errore})")
+    noti = {s["id"]: (s["comune"], s["abitanti"]) for s in pubblicata["stazioni"] if "abitanti" in s}
+    anno = re.search(r"1° gennaio (\d{4})", pubblicata["meta"].get("fonte", ""))
+    return (lambda s: noti.get(s.id)), anno.group(1) if anno else "(anno non noto)"
+
+
+def _comuni_da_istat(oggi):
     confini = scarica.CACHE / "comuni.geojson"
     if confini.exists():
         print("    confini dei comuni già scaricati in precedenza")
@@ -129,19 +167,17 @@ def stampa_riepilogo(nuova, diff, avvisi, abbinamenti=None):
         print(f"    - {a}")
 
 
-def esegui(solo_scansione):
-    avvisi = []
-    oggi = datetime.date.today()
-    if not solo_scansione:
-        prosegui, spiegazione = pubblica.allinea(RADICE, FILE_DATI)
-        if not prosegui:
-            print(f"\nMI FERMO QUI: {spiegazione}\nIl file dati non è stato toccato.")
-            return
-        if spiegazione:
-            print(f"\n{spiegazione[0].upper()}{spiegazione[1:]}")
-    percorsi = prepara_orari(avvisi)
-    elenco_regioni = prepara_regioni()
-    comune_di, anno_popolazione = prepara_comuni(oggi)
+def leggi_pubblicata():
+    """La rete dell'ultimo commit, cioè quella online (None se non c'è)."""
+    testo = pubblica.testo_pubblicato(RADICE, FILE_DATI)
+    return None if testo is None else rete.interpreta(testo)
+
+
+def scansiona(oggi, pubblicata, avvisi, rigido=False):
+    """Dai download alla rete nuova, senza scrivere niente. Restituisce (rete, fonti lette)."""
+    percorsi = prepara_orari(avvisi, rigido)
+    regione_di, senza_regione = prepara_regioni(pubblicata, avvisi)
+    comune_di, anno_popolazione = prepara_comuni(oggi, pubblicata, avvisi)
 
     fase(4, "Lettura delle corse regionali dei giorni tipo")
     giorni = fonti.giorni_tipo(*percorsi[0], oggi)  # Trenitalia: si scelgono sulla sua validità
@@ -162,20 +198,48 @@ def esegui(solo_scansione):
     attribuzioni = " ".join([letta.fonte.attribuzione for letta in lette] + [FONTE_TERRITORIO.format(anno=anno_popolazione)])
     nuova = costruisci.costruisci_rete(
         corse, stazioni,
-        lambda s: regioni.regione_di(s.lat, s.lon, s.uic, elenco_regioni),
+        regione_di,
         PERIMETRO, oggi, giorni, attribuzioni, comune_di,
         [{k: letta.info[k] for k in ("nome", "validita_dal", "validita_al", "scaduta", "attribuzione")} for letta in lette],
         {k: v for letta in lette for k, v in letta.forme.items()},
     )
+    if senza_regione:
+        raise ValueError("confini delle regioni non disponibili e ci sono stazioni nuove da collocare: "
+                         + ", ".join(sorted(set(senza_regione))[:10]))
     senza = [s["nome"] for s in nuova["stazioni"] if s["regione"] != regioni.ESTERO and "abitanti" not in s]
     if senza:
         avvisi.append(f"{len(senza)} stazioni italiane senza comune trovato: {', '.join(senza[:10])}{' ...' if len(senza) > 10 else ''}")
+    return nuova, lette
+
+
+def esegui(solo_scansione):
+    avvisi = []
+    oggi = datetime.date.today()
+    if not solo_scansione:
+        prosegui, spiegazione = pubblica.allinea(RADICE, FILE_DATI)
+        if not prosegui:
+            print(f"\nMI FERMO QUI: {spiegazione}\nIl file dati non è stato toccato.")
+            return
+        if spiegazione:
+            print(f"\n{spiegazione[0].upper()}{spiegazione[1:]}")
+    try:
+        pubblicata = leggi_pubblicata()
+    except rete.ErroreFormato as errore:
+        avvisi.append(f"i dati pubblicati non sono leggibili: {errore}")
+        pubblicata = None
+    nuova, lette = scansiona(oggi, pubblicata, avvisi)
     try:
         vecchia = rete.leggi_rete(FILE_DATI)
     except rete.ErroreFormato as errore:
         avvisi.append(f"il file dati precedente non è leggibile e verrà sostituito: {errore}")
         vecchia = None
     stampa_riepilogo(nuova, rete.differenze(vecchia, nuova), avvisi, {letta.fonte.nome: letta.info for letta in lette})
+
+    if pubblicata:
+        blocchi, altri = controlli.controlla(pubblicata, nuova)
+        print("\n  CONTROLLI rispetto ai dati online: " + ("qualcosa non torna, guarda bene prima di pubblicare" if blocchi else "tutti passati"))
+        for testo in [f"!!! {b}" for b in blocchi] + altri:
+            print(f"    - {testo}")
 
     # Uguale al file sul disco, ma quello può essere una scansione mai pubblicata ("N" la volta prima).
     if rete.contenuto_uguale(vecchia, nuova) and (solo_scansione or not pubblica.da_pubblicare(RADICE, FILE_DATI)):
@@ -194,16 +258,67 @@ def esegui(solo_scansione):
     print(("Fatto: " if riuscito else "ATTENZIONE, pubblicazione non riuscita: ") + spiegazione)
 
 
+def esegui_automatico(oggi=None):
+    """Nessuna domanda: scrive il file solo se i controlli passano, e non pubblica (prima devono
+    girare i test, poi tocca a --pubblica). Restituisce il codice di uscita."""
+    avvisi, blocchi = [], []
+    pubblicata = nuova = None
+    cosa_fare = automatico.SE_ERRORE
+    oggi = oggi or datetime.date.today()
+    try:
+        pubblicata = leggi_pubblicata()
+        if pubblicata is None:
+            raise ValueError("non trovo i dati pubblicati con cui fare il confronto")
+        nuova, lette = scansiona(oggi, pubblicata, avvisi, rigido=True)
+        stampa_riepilogo(nuova, rete.differenze(pubblicata, nuova), avvisi, {letta.fonte.nome: letta.info for letta in lette})
+        blocchi, altri = controlli.controlla(pubblicata, nuova)
+        avvisi += altri
+        if blocchi:
+            cosa_fare = automatico.SE_CALO
+        else:
+            # Anche se la rete è identica: "Dati al" è la data dell'ultimo controllo riuscito.
+            rete.scrivi_rete(FILE_DATI, nuova)
+    except Exception as errore:  # qualunque guasto deve finire nel riepilogo, non solo nel log
+        traceback.print_exc()
+        blocchi = [str(errore) or type(errore).__name__]
+    automatico.racconta(pubblicata, nuova, blocchi, avvisi, cosa_fare)
+    return 1 if blocchi else 0
+
+
+def esegui_pubblicazione():
+    """Commit e push del file dati già controllato. Solo nell'esecuzione di GitHub, solo su main."""
+    if not automatico.su_github() or os.environ.get("GITHUB_REF") != "refs/heads/main":
+        print("--pubblica funziona solo nell'aggiornamento automatico su main. Dal PC usa Aggiorna_Dati.bat.")
+        return 1
+    if not pubblica.da_pubblicare(RADICE, FILE_DATI):
+        automatico.scrivi_riepilogo("**Nessuna differenza da pubblicare**: i dati online sono già questi.")
+        return 0
+    data = datetime.date.fromisoformat(rete.leggi_rete(FILE_DATI)["meta"]["data_aggiornamento"])
+    riuscito, spiegazione = pubblica.pubblica(RADICE, FILE_DATI, data)
+    if not riuscito:
+        automatico.evidenzia("error", f"Dati NON pubblicati: {spiegazione}\nSe nel frattempo main è cambiato, riavvia a mano l'aggiornamento.")
+        automatico.scrivi_riepilogo("## ❌ Pubblicazione non riuscita: online restano i dati di prima")
+        return 1
+    automatico.scrivi_uscita("pubblicato", "si")
+    automatico.scrivi_riepilogo(f"## ✅ Pubblicati i dati del {data:%d/%m/%Y}")
+    print(spiegazione)
+    return 0
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     print("Dove_Arrivo - aggiornamento della rete dei treni regionali")
+    if "--automatico" in sys.argv[1:]:
+        return esegui_automatico()
+    if "--pubblica" in sys.argv[1:]:
+        return esegui_pubblicazione()
     try:
         esegui("--solo-scansione" in sys.argv[1:])
     except KeyboardInterrupt:
         print("\n\nInterrotto. Il file dati non è stato toccato.")
         print("Rilancia quando vuoi: i file già scaricati vengono riusati, non si riparte da zero.")
         return 1
-    except (ConnectionError, ValueError, OSError) as errore:
+    except (ValueError, OSError) as errore:
         print(f"\n\nERRORE: {errore}")
         print("Il file dati non è stato toccato.")
         return 1

@@ -19,6 +19,8 @@ Entrambi devono essere verdi prima di ogni commit di tappa.
   404), Retry-After, pagina di errore al posto dello zip.
 - `test_pubblica.py`: Aggiorna_Dati.bat e GitHub — quando si allinea da solo e
   quando si ferma (repository git di prova).
+- `test_automatico.py`: aggiornamento automatico — soglie dei controlli, fonti mancanti,
+  orari scaduti, file dati intatto dopo un blocco, niente pubblicazione fuori da main.
 - `percorsi.test.js`: calcolo delle mete a giri (cambi, tempo massimo, solo
   in avanti, soglia per i cambi), durata arrivo − partenza, tratte, colori, treni
   diretti, tempo tipico e gruppi di orari; più controlli su orari veri ma fermi, in `rete_di_prova.json` (Torino

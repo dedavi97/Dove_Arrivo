@@ -11,18 +11,21 @@ class ErroreFormato(Exception):
 
 def leggi_rete(percorso):
     """Legge rete.json. Restituisce None se il file non esiste ancora."""
-    if not percorso.exists():
-        return None
+    return interpreta(percorso.read_text(encoding="utf-8"), percorso.name) if percorso.exists() else None
+
+
+def interpreta(testo, nome="rete.json"):
+    """Dal testo del file alla rete, con il controllo del formato."""
     try:
-        rete = json.loads(percorso.read_text(encoding="utf-8"))
+        rete = json.loads(testo)
     except json.JSONDecodeError as errore:
-        raise ErroreFormato(f"{percorso.name} non è un file JSON valido ({errore})")
+        raise ErroreFormato(f"{nome} non è un file JSON valido ({errore})")
     meta = rete.get("meta", {}) if isinstance(rete, dict) else {}
     if meta.get("tipo") != TIPO:
-        raise ErroreFormato(f"{percorso.name} non è un file dati di Dove_Arrivo")
+        raise ErroreFormato(f"{nome} non è un file dati di Dove_Arrivo")
     if meta.get("formato_versione") != FORMATO_VERSIONE:
         raise ErroreFormato(
-            f"{percorso.name} ha formato versione {meta.get('formato_versione')}, "
+            f"{nome} ha formato versione {meta.get('formato_versione')}, "
             f"questo programma conosce solo la {FORMATO_VERSIONE}"
         )
     return rete

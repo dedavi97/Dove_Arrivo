@@ -21,6 +21,12 @@ def da_pubblicare(radice, file_dati):
     return bool(_git(radice, "status", "--porcelain", "--", _relativo(radice, file_dati)).stdout.strip())
 
 
+def testo_pubblicato(radice, file_dati):
+    """Il file dati dell'ultimo commit (quello online), None se non c'è."""
+    esito = _git(radice, "show", f"HEAD:{_relativo(radice, file_dati)}")
+    return esito.stdout if esito.returncode == 0 else None
+
+
 def allinea(radice, file_dati):
     """L'aggiornamento automatico pubblica dati nuovi su GitHub: il PC li prende da solo, ma
     solo se è l'unica novità. Restituisce (si può proseguire, spiegazione o "")."""
