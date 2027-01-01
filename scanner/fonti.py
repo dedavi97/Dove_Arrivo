@@ -110,6 +110,16 @@ def prepara(fonte, avvisi, barra=None):
         return None
 
 
+def giorni_tipo(fonte, percorso, oggi):
+    """I giorni tipo nella validità della fonte principale; messaggio chiaro se non ce ne sono più."""
+    inizio, fine = gtfs.validita(gtfs.apri(percorso))
+    try:
+        return gtfs.scegli_giorni_tipo(oggi, inizio, fine)
+    except ValueError as errore:
+        verbo = "è scaduto" if fine < oggi else "scade"
+        raise ValueError(f"l'orario {fonte.nome} {verbo} il {fine:%d/%m/%Y}, serve quello nuovo ({errore})") from errore
+
+
 def leggi(fonte, percorso, giorni, oggi, avvisi, barra=None):
     """Corse della fonte nei giorni tipo. Se l'orario è scaduto (nessun giorno tipo dentro la
     sua validità) si usano i suoi ultimi mercoledì validi: i dati vecchi restano e si segnala."""

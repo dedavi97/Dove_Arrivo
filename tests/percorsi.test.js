@@ -4,6 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const P = require("../docs/percorsi.js");
 
+// Orari veri ma fermi: un pezzo della rete del 01/11/2026 (Torino, Asti, Racconigi, Fossano, Milano,
+// Rho). Il file pubblicato cambia ogni settimana, questo no: qui si possono pretendere orari esatti.
+const reteDiProva = () => JSON.parse(fs.readFileSync(path.join(__dirname, "rete_di_prova.json"), "utf8"));
+
 // Rete di prova:
 //   treno 0 (REG 1): A 0 → B 20 → C 50 → D 80
 //   treno 1 (RV 2):  A 0 → C 30            (più veloce di REG 1 fino a C)
@@ -131,8 +135,8 @@ test("formattaDurata", () => {
   assert.strictEqual(P.formattaDurata(125), "2 h 05");
 });
 
-test("rete reale: Torino Porta Nuova → Asti diretto in meno di un'ora", () => {
-  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+test("orari veri (fissi): Torino Porta Nuova → Asti diretto in meno di un'ora", () => {
+  const rete = reteDiProva();
   const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
   for (const cambi of [0, 1, 3]) {
     const asti = P.calcolaMete(P.creaIndice(rete), id("Torino Porta Nuova"), cambi, 360).get(id("Asti"));
@@ -170,8 +174,8 @@ test("formattaOrario", () => {
   assert.strictEqual(P.formattaOrario(1450), "00:10");
 });
 
-test("rete reale: Torino Porta Nuova → Racconigi, 5 diretti (06:41, 07:20, 17:55, 18:55, 19:55)", () => {
-  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+test("orari veri (fissi): Torino Porta Nuova → Racconigi, 5 diretti (06:41, 07:20, 17:55, 18:55, 19:55)", () => {
+  const rete = reteDiProva();
   const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
   const diretti = P.direttiTratta(P.creaIndice(rete), id("Torino Porta Nuova"), id("Racconigi"));
   assert.deepStrictEqual(diretti.orari.map(P.formattaOrario), ["06:41", "07:20", "17:55", "18:55", "19:55"]);
@@ -225,8 +229,8 @@ test("calcolaMete con cambi vietati", () => {
   assert.ok(!P.calcolaMete(indice, "A", 2, 600, new Set(["C"])).has("F"));
 });
 
-test("rete reale: Torino Porta Nuova → Racconigi, alternative via Carmagnola e via Cavallermaggiore", () => {
-  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+test("orari veri (fissi): Torino Porta Nuova → Racconigi, alternative via Carmagnola e via Cavallermaggiore", () => {
+  const rete = reteDiProva();
   const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
   const nomeDi = (sid) => rete.stazioni.find((s) => s.id === sid).nome;
   const alt = P.percorsiAlternativi(rete, () => true, id("Torino Porta Nuova"), id("Racconigi"),
@@ -235,8 +239,8 @@ test("rete reale: Torino Porta Nuova → Racconigi, alternative via Carmagnola e
   assert.ok(via.includes("Carmagnola") && via.includes("Cavallermaggiore"), via.join(" / "));
 });
 
-test("rete reale: Torino Porta Nuova → Racconigi, alternativa con cambio a Carmagnola", () => {
-  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+test("orari veri (fissi): Torino Porta Nuova → Racconigi, alternativa con cambio a Carmagnola", () => {
+  const rete = reteDiProva();
   const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
   const alt = P.percorsoAlternativo(rete, () => true, id("Torino Porta Nuova"), id("Racconigi"),
     [[id("Torino Porta Nuova"), id("Racconigi")]], 1, 360);
@@ -260,8 +264,8 @@ test("durata di una tratta: arrivo meno partenza, senza la sosta in A", () => {
   assert.strictEqual(P.durataVeloce(treno("v", ["A", 0], ["B", 10]), 0, 1), 10); // dati senza arrivi
 });
 
-test("rete reale: RV 3107 Racconigi → Fossano 16 min, RV 3109 15 min", () => {
-  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+test("orari veri (fissi): RV 3107 Racconigi → Fossano 16 min, RV 3109 15 min", () => {
+  const rete = reteDiProva();
   const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
   const durata = (numero) => {
     const t = rete.treni.find((x) => x.numero === numero && x.fermate.some((f) => f.stazione === id("Racconigi")));
@@ -315,8 +319,8 @@ test("percorsoTipico senza orari nei dati: resta il treno del calcolo", () => {
   assert.deepStrictEqual([t.tipico, t.meglio, t.tratte[0].treno, t.tratte[0].riassunto], [20, 20, e.tratte[0].treno, null]);
 });
 
-test("rete reale: Racconigi → Fossano, tipico 23, più veloce 15 alle 20:24, SFM in alto", () => {
-  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+test("orari veri (fissi): Racconigi → Fossano, tipico 23, più veloce 15 alle 20:24, SFM in alto", () => {
+  const rete = reteDiProva();
   const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
   const ind = P.creaIndice(rete);
   const r = P.riassuntoTratta(ind, id("Racconigi"), id("Fossano"));
@@ -332,8 +336,8 @@ test("rete reale: Racconigi → Fossano, tipico 23, più veloce 15 alle 20:24, S
   assert.deepStrictEqual([t.tipico, t.meglio, rete.treni[t.tratte[0].treno].categoria], [23, 15, "SFM"]);
 });
 
-test("rete reale: Torino Porta Nuova → Racconigi, stessi 5 orari, divisi in gruppi", () => {
-  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+test("orari veri (fissi): Torino Porta Nuova → Racconigi, stessi 5 orari, divisi in gruppi", () => {
+  const rete = reteDiProva();
   const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
   const r = P.riassuntoTratta(P.creaIndice(rete), id("Torino Porta Nuova"), id("Racconigi"));
   assert.deepStrictEqual(r.orari.map(P.formattaOrario), ["06:41", "07:20", "17:55", "18:55", "19:55"]);
@@ -342,8 +346,8 @@ test("rete reale: Torino Porta Nuova → Racconigi, stessi 5 orari, divisi in gr
   assert.ok(r.tipico - r.piuVeloce.durata < P.SCARTO_PIU_VELOCE, "nessuna riga in più");
 });
 
-test("rete reale: Torino Porta Nuova → Milano Centrale resta diretto", () => {
-  const rete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "data", "rete.json"), "utf8"));
+test("orari veri (fissi): Torino Porta Nuova → Milano Centrale resta diretto", () => {
+  const rete = reteDiProva();
   const id = (nome) => rete.stazioni.find((s) => s.nome === nome).id;
   const e = P.calcolaMete(P.creaIndice(rete), id("Torino Porta Nuova"), 3, 360).get(id("Milano Centrale"));
   assert.strictEqual(e.tratte.length, 1);

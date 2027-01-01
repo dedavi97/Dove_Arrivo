@@ -1,8 +1,8 @@
 # Stato del progetto
 
-**Versione:** 0.11.0 — 01/11/2026
-**Ultima tappa:** scheda onesta sui tempi (tempo tipico, orari per treno)
-**Prossimo passo:** da decidere con Davide: "Orari del giorno" + casella "Arrivo", pulsante prezzo
+**Versione:** 0.11.1 — 01/01/2027
+**Ultima tappa:** preparazione all'aggiornamento automatico dei dati
+**Prossimo passo:** 0.12.0 aggiornamento automatico; poi da decidere con Davide: "Orari del giorno" + casella "Arrivo", pulsante prezzo
 
 ## Cosa funziona
 - **Sito** (https://dedavi97.github.io/Dove_Arrivo/): tutta Italia, 2102
@@ -25,8 +25,9 @@
   almeno 15 minuti per cambio (decisione di Davide).
 
 ## Da sapere
-- **L'orario Trenord scade il 12/12/2026** (cambio orario del 13/12). Dopo,
-  finché la Regione non pubblica il nuovo, il sito usa i dati vecchi e lo dice.
+- Gli orari attuali valgono fino al **12/06/2027** (Trenitalia) e
+  all'**11/12/2027** (Trenord). Dal 03/06/2027 senza un nuovo orario Trenitalia
+  i dati non si possono più aggiornare (il programma lo dice).
 - Mancano Trenitalia Tper (Emilia-Romagna) e le ferrovie locali.
 - Le linee Domodossola–Milano di Trenord (R23, RE4) oggi risultano autobus:
   non compaiono.

@@ -3,6 +3,17 @@
 Le versioni sono in ordine dalla più recente. I soli aggiornamenti dei dati
 (`data: aggiornamento rete GG/MM/AAAA`) non compaiono qui.
 
+## 0.11.1 — 01/01/2027
+- L'avviso "orario scaduto" ora guarda la data di oggi: compare dal giorno
+  dopo la scadenza anche se i dati non sono stati aggiornati nel frattempo.
+- Aggiornamento dei dati più robusto: se un sito è guasto si riprova, se
+  rifiuta la richiesta non si insiste, e una pagina di errore non può più
+  prendere il posto dell'orario già scaricato.
+- Quando l'orario Trenitalia finisce, il programma dice con chiarezza fino a
+  quando vale e che serve quello nuovo.
+- Aggiorna_Dati.bat prende da solo i dati più nuovi pubblicati su GitHub; se
+  trova altre novità o lavori non pubblicati si ferma e spiega.
+
 ## 0.11.0 — 01/11/2026
 - La scheda è onesta sui tempi: in grande il tempo tipico (quello "a metà" tra
   tutte le corse dirette), sotto il più veloce con il suo orario se è molto più

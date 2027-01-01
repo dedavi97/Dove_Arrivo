@@ -149,6 +149,17 @@ def test_scegli_giorni_finali():
     assert giorni == [datetime.date(2026, 10, 7), datetime.date(2026, 10, 28), datetime.date(2026, 11, 18), datetime.date(2026, 12, 9)]
 
 
+@pytest.mark.parametrize("oggi, testo", [
+    (datetime.date(2027, 6, 3), "l'orario Trenitalia scade il 12/06/2027, serve quello nuovo"),
+    (datetime.date(2027, 6, 20), "l'orario Trenitalia è scaduto il 12/06/2027, serve quello nuovo"),
+])
+def test_fine_orario_trenitalia_messaggio_chiaro(tmp_path, oggi, testo):
+    percorso = _gtfs_trenord(tmp_path, ["20261219", "20270612"])
+    with pytest.raises(ValueError, match=testo):
+        fonti.giorni_tipo(fonti.TRENITALIA, percorso, oggi)
+    assert fonti.giorni_tipo(fonti.TRENITALIA, percorso, datetime.date(2027, 6, 2)) == [datetime.date(2027, 6, 9)]
+
+
 # --- fonte non scaricabile ----------------------------------------------------------
 
 def test_prepara_usa_la_copia_vecchia_se_il_download_fallisce(tmp_path, monkeypatch):

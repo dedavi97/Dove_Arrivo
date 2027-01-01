@@ -24,6 +24,9 @@
 - [x] 0.10.0 Percorsi alternativi quando il diretto ha poche corse ("Negli altri orari")
 - [x] 0.10.1 Durata di una tratta: arrivo in B meno partenza da A
 - [x] 0.11.0 Scheda: tempo tipico e orari raggruppati per treno
+- [x] 0.11.1 Preparazione all'aggiornamento automatico: avviso scaduto alla data di
+  oggi, download più robusti, .bat che si allinea con GitHub, test su orari fissi
+- [ ] 0.12.0 Aggiornamento automatico dei dati ogni settimana (GitHub Actions)
 - [ ] "Orari del giorno": soluzioni vere tra partenza e meta, con attese ai cambi
   (richiesta di Davide 31/10/2026, evoluzione della modalità "real time" del 27/10).
   Idea:
@@ -65,12 +68,11 @@
 - Prezzi e filtro "Max €": dopo l'indagine prezzi (solo prezzo totale del
   biglietto unico; filtro/colori solo se il sistema è affidabile).
 - Alleggerire l'interfaccia.
+- Revamp grafico: stile più vicino a Dove_Vado, da definire con Davide.
 - Trenitalia Tper (Emilia-Romagna): Davide sta indagando sulle fonti.
 - Altri operatori regionali: Trenitalia Tper (Emilia-Romagna, Davide sta
   indagando), poi ferrovie locali (GTT, Circumvesuviana, FSE, ARST…). Con lo
   scanner a più fonti basta aggiungere una `Fonte` in scanner/fonti.py.
-- Dopo il 13/12/2026: scaricare il nuovo orario Trenord appena la Regione lo
-  pubblica (fino ad allora l'app usa i dati vecchi e lo segnala).
 - Frecce / Intercity: sono già nell'orario Trenitalia, possibile opzione futura.
 - Autobus sostitutivi Trenitalia (es. Ivrea–Aosta chiusa per lavori): oggi esclusi.
 - "Verifica prezzo": nessun link precompilato possibile; aprire la ricerca

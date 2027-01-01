@@ -117,15 +117,34 @@ function fonteDi(rete, operatore) {
   return ((rete.meta && rete.meta.fonti) || []).find((f) => f.nome === operatore) || null;
 }
 
+// Il giorno di oggi, ora locale, nello stesso formato del file dati ("2027-01-31").
+function oggiIso(adesso = new Date()) {
+  const due = (n) => String(n).padStart(2, "0");
+  return `${adesso.getFullYear()}-${due(adesso.getMonth() + 1)}-${due(adesso.getDate())}`;
+}
+
+// L'orario di una fonte è scaduto oggi? Si guarda la data di fine validità (ultimo giorno
+// compreso) e non `scaduta` del file dati, che dice solo com'era il giorno della scansione.
+function orarioScaduto(fonte, oggi = oggiIso()) {
+  return Boolean(fonte && fonte.validita_al && fonte.validita_al < oggi);
+}
+
 // Elenco delle fonti per "Informazioni": nome, validità, avviso se scaduta.
-function htmlFonti(meta) {
+function htmlFonti(meta, oggi = oggiIso()) {
   if (!meta.fonti) return escapeHtml(meta.fonte || "—");
   const righe = meta.fonti.map((f) => {
-    const scaduta = f.scaduta ? ` <strong class="scaduta">orario scaduto: dati vecchi</strong>` : "";
+    const scaduta = orarioScaduto(f, oggi) ? ` <strong class="scaduta">orario scaduto: dati vecchi</strong>` : "";
     return `<li><strong>${escapeHtml(f.nome)}</strong>: ${f.treni} treni, orario valido dal ` +
       `${formattaData(f.validita_dal)} al ${formattaData(f.validita_al)}${scaduta}</li>`;
   });
   return `<ul class="fonti">${righe.join("")}</ul><p class="attribuzioni">${escapeHtml(meta.fonte || "")}</p>`;
+}
+
+// Avviso nella scheda se l'orario da cui viene il treno è scaduto.
+function htmlScaduta(fonte, oggi = oggiIso()) {
+  if (!orarioScaduto(fonte, oggi)) return "";
+  return `<span class="diretti rara"><span class="avviso" aria-hidden="true">⚠</span> Orario ${escapeHtml(fonte.nome)} ` +
+    `scaduto il ${formattaData(fonte.validita_al)}: questi dati sono vecchi, controlla l'orario nuovo</span>`;
 }
 
 // Filtro aziende: un treno senza operatore (dati vecchi) è sempre ammesso.
@@ -439,10 +458,7 @@ function htmlTratte(tipico) {
         (resto.length > 1 ? ` (altre ${resto.length} fermate)` : "")
       : "termina qui");
     const fonte = fonteDi(rete, treno.operatore);
-    const scaduta = fonte && fonte.scaduta
-      ? `<span class="diretti rara"><span class="avviso" aria-hidden="true">⚠</span> Orario ${escapeHtml(fonte.nome)} ` +
-        `scaduto il ${formattaData(fonte.validita_al)}: questi dati sono vecchi, controlla l'orario nuovo</span>`
-      : "";
+    const scaduta = htmlScaduta(fonte);
     righe.push(
       `<li class="tratta"><span class="treno">${escapeHtml(treno.categoria)} ${escapeHtml(treno.numero)}</span>` +
         `<span class="da-a">${nome(fermate[t.da].stazione)} → ${nome(fermate[t.a].stazione)}</span>` +
@@ -855,6 +871,6 @@ if (typeof document !== "undefined") {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    changelogInHtml, escapeHtml, raggioStazione, htmlTempi, aziendaAmmessa, stazioniServite, ORE_MAX, htmlDiretti, htmlFonti, fonteDi, testoCambi, nelPerimetro, stazioneVisibile, testoSoglia, SOGLIE_ABITANTI,
+    changelogInHtml, escapeHtml, raggioStazione, htmlTempi, aziendaAmmessa, stazioniServite, ORE_MAX, htmlDiretti, htmlFonti, htmlScaduta, orarioScaduto, oggiIso, fonteDi, testoCambi, nelPerimetro, stazioneVisibile, testoSoglia, SOGLIE_ABITANTI,
   };
 }

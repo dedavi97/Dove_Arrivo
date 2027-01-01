@@ -22,6 +22,8 @@ della meta scelta, pulsante "Verifica prezzo" verso Trenitalia. Niente prezzi.
 ## Regole di lavoro
 - Tappe una alla volta: ognuna col suo commit, test verdi, tag `vX.Y.Z`.
 - Push solo dopo conferma esplicita di Davide.
+- **All'inizio di ogni sessione fare `git pull --ff-only`**: l'aggiornamento automatico
+  pubblica `rete.json` su main ogni settimana.
 - Mai `git add -A`: aggiungere solo i file voluti.
 - Tutto ciò che si scopre su ambiente e API va in questo file.
 - Versione: unica costante `VERSIONE` in `docs/versione.js`, mostrata nel footer.
@@ -108,6 +110,36 @@ avanti lungo le fermate. Per ogni meta il percorso più breve in minuti.
   `.../#/search-results?cid=...&handoff=true&referrer=...` → **nessuna stazione
   nell'URL**. Il pulsante "Verifica prezzo" aprirà la ricerca e mostrerà
   partenza/arrivo da copiare.
+
+## Decisioni del 01/01/2027 (Davide, aggiornamento automatico)
+- Un aggiornamento a settimana, il martedì mattina, con GitHub Actions.
+- Pubblicazione automatica SOLO se passano tutti i controlli.
+- Eccezione a "push solo su ok": l'automazione può pubblicare da sola, ma
+  unicamente `docs/data/rete.json`. Versione invariata, messaggio di commit come oggi.
+- `Aggiorna_Dati.bat` resta, per gli aggiornamenti a mano.
+- Nessuna password o chiave: basta il GITHUB_TOKEN dell'esecuzione.
+- Niente cache di Actions (si cancella dopo 7 giorni senza uso).
+- Mai proseguire in silenzio se manca una fonte (tabella in "Aggiornamento automatico").
+
+## Dalla 0.11.1
+- "Orario scaduto" nel sito = `orarioScaduto(fonte, oggi)` in app.js: confronta
+  `validita_al` con la data di oggi (ultimo giorno compreso). `meta.fonti[].scaduta`
+  resta nel file (situazione al momento della scansione) ma il sito non lo usa.
+- I test con orari esatti usano `tests/rete_di_prova.json` (pezzo della rete del
+  01/11/2026: treni con almeno 2 fermate tra Torino PN, Asti, Racconigi, Fossano,
+  Carmagnola, Cavallermaggiore, Rho, Milano C.). NON rigenerarlo. Sul `rete.json`
+  vero solo controlli generali: cambia ogni settimana.
+- `scarica.py`: si ritentano errori di rete, 429, 5xx (attese 5/15/45 s, mai meno di
+  `Retry-After`; oltre 120 s si rinuncia). 404 → FileNotFoundError, altri 4xx e file
+  non validi → `Rifiutato` (un ConnectionError), senza insistere. Zip e geojson si
+  controllano PRIMA di sostituire la copia in cache; download troncato = errore di rete.
+- `pubblica.allinea()` (solo senza `--solo-scansione`): ramo diverso da main, commit
+  locali, GitHub irraggiungibile → si ferma; indietro con il solo rete.json e nessuna
+  modifica locale → `merge --ff-only`. Se GitHub non ha novità, un rete.json locale non
+  pubblicato (risposta "N") non blocca, e si può ripubblicare anche se identico.
+- `pubblica.pubblica()`: se il push fallisce toglie il commit appena fatto (`reset --soft`).
+- Orari al 01/01/2027: Trenitalia 19/12/2026 → 12/06/2027, Trenord 13/12/2026 →
+  11/12/2027. Dal 03/06/2027 con questo file Trenitalia non ci sono più giorni tipo.
 
 ## Decisioni del 01/11/2026 (Davide)
 - La MAPPA resta colorata col tempo del più veloce: dice "dove posso arrivare

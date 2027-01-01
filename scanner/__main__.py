@@ -3,7 +3,7 @@ import datetime
 import sys
 from pathlib import Path
 
-from . import comuni, costruisci, fonti, gtfs, pubblica, regioni, rete, scarica
+from . import comuni, costruisci, fonti, pubblica, regioni, rete, scarica
 
 RADICE = Path(__file__).resolve().parent.parent
 FILE_DATI = RADICE / "docs" / "data" / "rete.json"
@@ -132,14 +132,19 @@ def stampa_riepilogo(nuova, diff, avvisi, abbinamenti=None):
 def esegui(solo_scansione):
     avvisi = []
     oggi = datetime.date.today()
+    if not solo_scansione:
+        prosegui, spiegazione = pubblica.allinea(RADICE, FILE_DATI)
+        if not prosegui:
+            print(f"\nMI FERMO QUI: {spiegazione}\nIl file dati non è stato toccato.")
+            return
+        if spiegazione:
+            print(f"\n{spiegazione[0].upper()}{spiegazione[1:]}")
     percorsi = prepara_orari(avvisi)
     elenco_regioni = prepara_regioni()
     comune_di, anno_popolazione = prepara_comuni(oggi)
 
     fase(4, "Lettura delle corse regionali dei giorni tipo")
-    principale = percorsi[0][1]  # Trenitalia: i giorni tipo si scelgono sulla sua validità
-    inizio, fine = gtfs.validita(gtfs.apri(principale))
-    giorni = gtfs.scegli_giorni_tipo(oggi, inizio, fine)
+    giorni = fonti.giorni_tipo(*percorsi[0], oggi)  # Trenitalia: si scelgono sulla sua validità
     print(f"    giorni tipo: mercoledì {', '.join(f'{g:%d/%m/%Y}' for g in giorni)}")
     lette = []
     for fonte, percorso in percorsi:
@@ -172,7 +177,8 @@ def esegui(solo_scansione):
         vecchia = None
     stampa_riepilogo(nuova, rete.differenze(vecchia, nuova), avvisi, {letta.fonte.nome: letta.info for letta in lette})
 
-    if rete.contenuto_uguale(vecchia, nuova):
+    # Uguale al file sul disco, ma quello può essere una scansione mai pubblicata ("N" la volta prima).
+    if rete.contenuto_uguale(vecchia, nuova) and (solo_scansione or not pubblica.da_pubblicare(RADICE, FILE_DATI)):
         print("\nLa rete è identica a quella già presente: niente da salvare né da pubblicare.")
         return
     rete.scrivi_rete(FILE_DATI, nuova)
