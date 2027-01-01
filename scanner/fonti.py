@@ -58,7 +58,7 @@ TRENITALIA = Fonte(
 
 TRENORD = Fonte(
     nome="Trenord",
-    url="https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip",
+    url="https://www.dati.lombardia.it/download/3z4k-mxz9/prova-indirizzo-sbagliato",
     url_versione="https://www.dati.lombardia.it/api/views/3z4k-mxz9.json",
     leggi_versione=lambda testo: str(json.loads(testo).get("viewLastModified")),
     file="trenord.zip",
