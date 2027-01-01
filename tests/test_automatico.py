@@ -1,6 +1,7 @@
 """Aggiornamento automatico: controlli prima di pubblicare, fonti mancanti, file dati intatto dopo un blocco."""
 import datetime
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -216,3 +217,11 @@ def test_pubblica_senza_differenze_non_chiede_di_rifare_il_sito(progetto, tmp_pa
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "uscite"))
     assert programma.esegui_pubblicazione() == 0
     assert not (tmp_path / "uscite").exists()
+
+
+def test_workflow_un_passaggio_saltato_non_vale_come_riuscito():
+    """Nelle condizioni di GitHub un valore vuoto == '0' è vero: gli esiti devono essere parole."""
+    testo = (Path(__file__).parent.parent / ".github" / "workflows" / "aggiorna_dati.yml").read_text(encoding="utf-8")
+    condizioni = [r for r in testo.splitlines() if r.strip().startswith("if:")]
+    assert len([c for c in condizioni if "esito == 'ok'" in c]) == 3
+    assert not any("'0'" in c or "''" in c for c in condizioni)
